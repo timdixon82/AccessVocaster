@@ -55,11 +55,11 @@ Build the device reader, the Mac menu-bar app and run the Swift tests. The app l
 
     sh macos/build.sh
     sh macos/build.sh test
-    bash scripts/check-app-release.sh build/AccessVocaster.app/Contents/MacOS/VocasterFeedback target/release/libaccessvocaster_ffi.a
+    bash scripts/check-app-release.sh build/AccessVocaster.app/Contents/MacOS/AccessVocaster target/release/libaccessvocaster_ffi.a
 
 The reader prints one JSON line per change. For a hardware check, use `scripts/hardware-test.sh`. If the reader reports the control interface is busy, close Vocaster Hub.
 
-This step plays no sound yet. Announcements appear as text in the menu. Sound comes with the audio step.
+This step plays no sound yet. The menu shows the current status and any problem as text. Sound comes with the audio step.
 
 The app is silent and installs no login item.
 

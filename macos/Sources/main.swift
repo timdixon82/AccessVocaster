@@ -5,7 +5,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private var status = CoreStatus.startup
-    private var lastAnnouncement: String?
+    private var problems: [Problem] = []
+    private var started = false
     private var bridge: CoreBridge?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -14,9 +15,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         menu.delegate = self
         let bridge = CoreBridge(store: SettingsStore.standard(), sink: self)
         bridge.onStatus = { [weak self] in self?.apply($0) }
+        bridge.onProblems = { [weak self] in self?.problems = $0; self?.rebuildMenu() }
         self.bridge = bridge
         do {
             try bridge.start()
+            started = true
         } catch {
             apply(.failed)
             return
@@ -31,10 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         bridge?.shutdown()
     }
 
-    func show(_ announcement: AnnouncementInfo) {
-        lastAnnouncement = announcement.text
-        rebuildMenu()
-    }
+    /// No sound and no menu line in this step: the status line is the text.
+    func show(_ announcement: AnnouncementInfo) {}
 
     private func apply(_ new: CoreStatus) {
         status = new
@@ -66,9 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         menu.removeAllItems()
         menu.addItem(line(StatusText.statusLine(status)))
         if let firmware = StatusText.firmwareLine(status) { menu.addItem(line(firmware)) }
-        if let last = lastAnnouncement { menu.addItem(line(last)) }
-        let speak = NSMenuItem(title: StatusText.speakStatusTitle, action: #selector(speakStatus), keyEquivalent: "")
+        for problem in problems { menu.addItem(line(StatusText.problemLine(problem))) }
+        let speak = NSMenuItem(title: StatusText.speakStatusItemTitle(started: started), action: #selector(speakStatus), keyEquivalent: "")
         speak.target = self
+        speak.isEnabled = started
         menu.addItem(speak)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: StatusText.quitTitle, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))

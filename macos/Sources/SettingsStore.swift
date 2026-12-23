@@ -14,6 +14,9 @@ struct SettingsStore {
         return SettingsStore(directory: base.appendingPathComponent("AccessVocaster", isDirectory: true))
     }
 
+    /// True when a settings file is there, whether or not it can be read.
+    var fileExists: Bool { FileManager.default.fileExists(atPath: file.path) }
+
     /// The stored text, or nil when there is none or it is too large or not text.
     func load() -> String? {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),

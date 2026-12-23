@@ -29,6 +29,12 @@ struct CoreStatus: Equatable {
     static let failed = CoreStatus(kind: .failed, mute: [.unknown, .unknown], gain: [nil, nil], selection: nil, untestedFirmware: nil)
 }
 
+/// Something that went wrong outside the core's own state. Each has a line of
+/// plain text in the menu, after the status line.
+enum Problem: Equatable {
+    case saveFailed, pollFailed, settingsRefused, versionMismatch, noCore
+}
+
 /// The one table of words the menu bar item and the menu show. The wording
 /// is design.md sections 2 and 9. Tested as text in Tests/main.swift.
 enum StatusText {
@@ -82,6 +88,22 @@ enum StatusText {
     static func firmwareLine(_ s: CoreStatus) -> String? {
         guard s.kind == .running, let firmware = s.untestedFirmware else { return nil }
         return "Firmware \(firmware) has not been tested. Only checked controls are announced."
+    }
+
+    /// One line of plain words for a problem. Says what happened, then what to do.
+    static func problemLine(_ p: Problem) -> String {
+        switch p {
+        case .saveFailed: return "Settings could not be saved. They may be lost when AccessVocaster quits."
+        case .pollFailed: return "AccessVocaster stopped checking the Vocaster. Quit and open it again."
+        case .settingsRefused: return "The saved settings were not used. Default settings apply."
+        case .versionMismatch: return "AccessVocaster could not start. The app and its core do not match. Install it again."
+        case .noCore: return "AccessVocaster could not start. Quit and open it again."
+        }
+    }
+
+    /// The title of the speak item. After a failed start it says why it cannot speak.
+    static func speakStatusItemTitle(started: Bool) -> String {
+        started ? speakStatusTitle : "Speak status unavailable. AccessVocaster did not start."
     }
 
     /// The word for the icon shape (also shown as a tooltip).

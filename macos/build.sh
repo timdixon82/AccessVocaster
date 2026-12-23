@@ -30,7 +30,7 @@ cargo build --locked --release -p vocaster-reader --features rusb
 cp target/release/accessvocaster-reader "$app/Contents/Helpers/"
 cp macos/Info.plist "$app/Contents/Info.plist"
 swiftc -swift-version 5 -O -import-objc-header "$header" macos/Sources/*.swift \
-  -L "$lib" -laccessvocaster_ffi -framework AppKit -framework Foundation -o "$app/Contents/MacOS/VocasterFeedback"
+  -L "$lib" -laccessvocaster_ffi -framework AppKit -framework Foundation -o "$app/Contents/MacOS/AccessVocaster"
 # Inside out: the helper first, then the app. Never --deep.
 codesign --force --sign - "$app/Contents/Helpers/accessvocaster-reader"
 codesign --force --sign - "$app"

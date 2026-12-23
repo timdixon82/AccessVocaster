@@ -128,7 +128,7 @@ jobs:
         run: sh macos/build.sh
       - name: Release app and reader hold no test code and no Python
         run: |
-          bash scripts/check-app-release.sh build/AccessVocaster.app/Contents/MacOS/VocasterFeedback target/release/libaccessvocaster_ffi.a
+          bash scripts/check-app-release.sh build/AccessVocaster.app/Contents/MacOS/AccessVocaster target/release/libaccessvocaster_ffi.a
           bash scripts/check-app-release.sh --reader build/AccessVocaster.app/Contents/Helpers/accessvocaster-reader
       - name: The release check catches the test launcher when it is switched on
         run: |

@@ -5,7 +5,7 @@
 #   - the test launcher marker or its type name (the test-launcher feature),
 #   - the simulated transport or the scenario option of the test reader
 #     (only checked in the reader, with --reader),
-#   - a Python interpreter path or a Homebrew path baked into the app code.
+#   - a Python interpreter path or a Homebrew library path (not the toolchain source paths in panic text) baked in.
 # Usage: bash scripts/check-app-release.sh <file>...       app binary, static library
 #        bash scripts/check-app-release.sh --reader <file> reader binary
 # A file that cannot be read is a FAIL, never a PASS.
@@ -23,7 +23,7 @@ for f in "$@"; do
   if [ "$reader" -eq 1 ]; then
     patterns=(-e 'SimTransport' -e '--scenario' -e 'scenario_unreadable')
   else
-    patterns=(-e 'accessvocaster-test-launcher-is-compiled-in' -e 'TestLauncher' -e 'test_launcher' -e '/usr/bin/python' -e 'python3')
+    patterns=(-e 'accessvocaster-test-launcher-is-compiled-in' -e 'TestLauncher' -e 'test_launcher' -e '/usr/bin/python' -e 'python3' -e '/opt/homebrew/lib' -e '/opt/homebrew/opt' -e '/opt/homebrew/Cellar/libusb' -e '/usr/local/lib' -e '/usr/local/opt' -e '/usr/local/Cellar')
   fi
   if printf '%s\n' "$strings_out" | grep -q "${patterns[@]}"; then
     echo "FAIL: $f holds test code or Python:"

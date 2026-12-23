@@ -47,6 +47,27 @@ fn the_path_comes_from_the_executable_inside_the_bundle() {
 }
 
 #[test]
+fn an_executable_outside_contents_macos_is_refused() {
+    // A stray binary with a Helpers folder beside its parent, named wrongly.
+    let (exe, _) = bundle("names");
+    let contents = exe.parent().unwrap().parent().unwrap().to_path_buf();
+    let renamed = contents.with_file_name("Stuff");
+    fs::rename(&contents, &renamed).unwrap();
+    assert!(
+        reader_path_for(&renamed.join("MacOS/App")).is_err(),
+        "folder not named Contents"
+    );
+    let (exe, _) = bundle("names2");
+    let macos = exe.parent().unwrap().to_path_buf();
+    let renamed = macos.with_file_name("bin");
+    fs::rename(&macos, &renamed).unwrap();
+    assert!(
+        reader_path_for(&renamed.join("App")).is_err(),
+        "folder not named MacOS"
+    );
+}
+
+#[test]
 fn a_missing_symlinked_or_non_executable_helper_is_refused() {
     let (exe, helper) = bundle("missing");
     fs::remove_file(&helper).unwrap();

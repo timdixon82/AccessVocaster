@@ -1,4 +1,4 @@
-# Vocaster Feedback design
+# AccessVocaster design
 
 ## Related work: AccessCaster
 

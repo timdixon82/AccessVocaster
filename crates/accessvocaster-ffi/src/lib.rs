@@ -462,18 +462,21 @@ pub unsafe extern "C" fn av_poll(core: *mut AvCore, now_ms: u64) -> i32 {
 /// one `AvStatus`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn av_get_status(core: *mut AvCore, out: *mut AvStatus) -> i32 {
-    if out.is_null() {
-        return AV_ERR_NULL;
-    }
-    if !is_live(core) {
+    if out.is_null() || !is_live(core) {
         return AV_ERR_NULL;
     }
     // SAFETY: live handle, one thread at a time (function contract).
     let c = unsafe { &*core };
-    let key = c.status_key();
-    // SAFETY: `out` is non-null and writable for one AvStatus (contract).
-    unsafe { out.write(key.to_c()) };
-    if c.failed { AV_ERR_FAILED } else { AV_OK }
+    // A panic here must not cross the boundary; the core is not marked
+    // failed because this call only reads.
+    match catch_unwind(AssertUnwindSafe(|| c.status_key().to_c())) {
+        Ok(status) => {
+            // SAFETY: `out` is non-null and writable for one AvStatus (contract).
+            unsafe { out.write(status) };
+            if c.failed { AV_ERR_FAILED } else { AV_OK }
+        }
+        Err(_) => AV_ERR_FAILED,
+    }
 }
 
 /// The computer is going to sleep.

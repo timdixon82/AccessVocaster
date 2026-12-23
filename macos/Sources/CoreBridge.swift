@@ -21,27 +21,47 @@ protocol AnnouncementSink: AnyObject {
 final class CoreBridge {
     enum StartError: Error { case versionMismatch, noCore }
 
+    /// Whether to tell the core an announcement is done. The untested
+    /// firmware notice is never done here: marking it done records it as
+    /// spoken and saves that, and nothing is spoken until the audio step.
+    static func completesAtOnce(_ a: AnnouncementInfo) -> Bool { !a.untestedNotice }
+
     private let queue = DispatchQueue(label: "org.accessvocaster.core")
     private let callbackQueue: DispatchQueue
     private let store: SettingsStore?
     private var core: OpaquePointer?
     private var timer: DispatchSourceTimer?
     private weak var sink: AnnouncementSink?
+    private let abiVersion: () -> UInt32
+    private let makeCore: () -> OpaquePointer?
+    private var problems: [Problem] = []
+    private var pollFailed = false
     var onStatus: ((CoreStatus) -> Void)?
+    /// The full list of current problems, each time it changes.
+    var onProblems: (([Problem]) -> Void)?
 
-    init(store: SettingsStore?, sink: AnnouncementSink?, callbackQueue: DispatchQueue = .main) {
+    /// `abiVersion` and `makeCore` default to the real library; tests replace them.
+    init(store: SettingsStore?, sink: AnnouncementSink?, callbackQueue: DispatchQueue = .main,
+         abiVersion: @escaping () -> UInt32 = { av_abi_version() },
+         makeCore: @escaping () -> OpaquePointer? = { av_new() }) {
         self.store = store
         self.sink = sink
         self.callbackQueue = callbackQueue
+        self.abiVersion = abiVersion
+        self.makeCore = makeCore
     }
 
     deinit { shutdown() }
 
-    /// Refuses to start when the library and the header disagree.
+    /// Refuses to start when the library and the header disagree. A failed
+    /// start is also reported through `onProblems`.
     func start() throws {
-        guard av_abi_version() == AV_ABI_VERSION else { throw StartError.versionMismatch }
+        guard abiVersion() == AV_ABI_VERSION else {
+            queue.sync { add(.versionMismatch) }
+            throw StartError.versionMismatch
+        }
         try queue.sync {
-            guard let handle = av_new() else { throw StartError.noCore }
+            guard let handle = makeCore() else { add(.noCore); throw StartError.noCore }
             core = handle
             var table = av_callbacks(
                 announcement: { user, a in CoreBridge.from(user)?.receive(announcement: a) },
@@ -50,15 +70,20 @@ final class CoreBridge {
                 notice_seen_persist: { user, json in CoreBridge.from(user)?.persist(json) })
             _ = av_set_callbacks(handle, &table, Unmanaged.passUnretained(self).toOpaque())
             if let stored = store?.load() {
-                // A stored text the core refuses is ignored: defaults apply.
-                _ = stored.withCString { av_settings_set(handle, $0) }
+                // A stored text the core refuses is ignored: defaults apply, and the menu says so.
+                if stored.withCString({ av_settings_set(handle, $0) }) != AV_OK { add(.settingsRefused) }
+            } else if store?.fileExists == true {
+                add(.settingsRefused)
             }
         }
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now(), repeating: .milliseconds(50))
         t.setEventHandler { [weak self] in
             guard let self, let core = self.core else { return }
-            _ = av_poll(core, CoreBridge.nowMs())
+            if av_poll(core, CoreBridge.nowMs()) != AV_OK, !self.pollFailed {
+                self.pollFailed = true
+                self.add(.pollFailed)
+            }
         }
         timer = t
         t.resume()
@@ -86,6 +111,24 @@ final class CoreBridge {
         }
     }
 
+    /// Only on the core queue.
+    private func add(_ problem: Problem) {
+        guard !problems.contains(problem) else { return }
+        problems.append(problem)
+        publishProblems()
+    }
+
+    private func remove(_ problem: Problem) {
+        guard problems.contains(problem) else { return }
+        problems.removeAll { $0 == problem }
+        publishProblems()
+    }
+
+    private func publishProblems() {
+        let list = problems
+        callbackQueue.async { [weak self] in self?.onProblems?(list) }
+    }
+
     private func call(_ body: @escaping (OpaquePointer) -> Int32) {
         queue.async { [weak self] in
             guard let core = self?.core else { return }
@@ -109,7 +152,9 @@ final class CoreBridge {
             phraseKey: a.phrase_key.map { String(cString: $0) } ?? "",
             untestedNotice: a.untested_notice == 1)
         callbackQueue.async { [weak self] in self?.sink?.show(info) }
-        // Nothing is played in this step, so the announcement is done at once.
+        // Nothing is played in this step, so a plain announcement is done at
+        // once. The untested firmware notice stays open until it is spoken.
+        guard CoreBridge.completesAtOnce(info) else { return }
         queue.async { [weak self] in
             guard let core = self?.core else { return }
             _ = av_on_announcement_done(core, info.id)
@@ -133,7 +178,13 @@ final class CoreBridge {
 
     private func persist(_ json: UnsafePointer<CChar>?) {
         guard let json else { return }
-        // A failed write leaves the old file; the notice may repeat once.
-        try? store?.save(String(cString: json))
+        // A failed write leaves the old file; say so in the menu.
+        guard let store else { return }
+        do {
+            try store.save(String(cString: json))
+            remove(.saveFailed)
+        } catch {
+            add(.saveFailed)
+        }
     }
 }

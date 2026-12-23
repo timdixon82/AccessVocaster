@@ -86,10 +86,14 @@ let bridge = CoreBridge(store: bridgeStore, sink: sink, callbackQueue: callbacks
 let statusLock = NSLock()
 var latest: CoreStatus?
 bridge.onStatus = { statusLock.lock(); latest = $0; statusLock.unlock() }
+var seenProblems: [Problem] = []
+bridge.onProblems = { statusLock.lock(); seenProblems = $0; statusLock.unlock() }
+func currentProblems() -> [Problem] { statusLock.lock(); defer { statusLock.unlock() }; return seenProblems }
 func currentStatus() -> CoreStatus? { statusLock.lock(); defer { statusLock.unlock() }; return latest }
 do {
     try bridge.start()
     waitFor("first status") { currentStatus() != nil }
+    waitFor("refused settings reported") { currentProblems().contains(.settingsRefused) }
     same(currentStatus()?.kind, .notConnected, "outside a bundle the reader cannot start, so: not connected")
     same(currentStatus().map(StatusText.statusLine), "Vocaster not connected. Microphone state unknown.", "status line text")
 
@@ -112,6 +116,57 @@ do {
 bridge.shutdown()
 bridge.shutdown()
 check(true, "shutting down twice is safe")
+
+// MARK: no silent failures
+
+func startProblems(_ b: CoreBridge) -> [Problem] {
+    let lock = NSLock()
+    var got: [Problem] = []
+    b.onProblems = { lock.lock(); got = $0; lock.unlock() }
+    return { () -> [Problem] in
+        do { try b.start() } catch {}
+        waitFor("problems") { lock.lock(); defer { lock.unlock() }; return !got.isEmpty }
+        lock.lock(); defer { lock.unlock() }; return got
+    }()
+}
+
+let mismatch = CoreBridge(store: nil, sink: nil, callbackQueue: callbacks, abiVersion: { AV_ABI_VERSION + 1 })
+var mismatchError: CoreBridge.StartError?
+do { try mismatch.start() } catch let e as CoreBridge.StartError { mismatchError = e } catch {}
+same(mismatchError, .versionMismatch, "a version mismatch refuses to start")
+same(startProblems(CoreBridge(store: nil, sink: nil, callbackQueue: callbacks, abiVersion: { 0 })), [.versionMismatch], "a version mismatch is reported")
+
+let noCore = CoreBridge(store: nil, sink: nil, callbackQueue: callbacks, makeCore: { nil })
+var noCoreError: CoreBridge.StartError?
+do { try noCore.start() } catch let e as CoreBridge.StartError { noCoreError = e } catch {}
+same(noCoreError, .noCore, "a core that cannot be made refuses to start")
+same(startProblems(CoreBridge(store: nil, sink: nil, callbackQueue: callbacks, makeCore: { nil })), [.noCore], "a failed start is reported")
+
+// A folder that cannot be made, because a plain file sits where it should go.
+let blocker = tmp.appendingPathComponent("blocker")
+try? Data("x".utf8).write(to: blocker)
+let brokenStore = SettingsStore(directory: blocker.appendingPathComponent("inside", isDirectory: true))
+let saver = CoreBridge(store: brokenStore, sink: nil, callbackQueue: callbacks)
+let saverLock = NSLock()
+var saverProblems: [Problem] = []
+saver.onProblems = { saverLock.lock(); saverProblems = $0; saverLock.unlock() }
+do {
+    try saver.start()
+    same(saver.applySettings("{\"reminder_seconds\":60}"), 0, "the core accepts the value")
+    waitFor("save failure reported") { saverLock.lock(); defer { saverLock.unlock() }; return saverProblems.contains(.saveFailed) }
+} catch {
+    check(false, "the save-failure bridge did not start: \(error)")
+}
+saver.shutdown()
+
+check(StatusText.problemLine(.saveFailed).hasPrefix("Settings could not be saved."), "save failure text, state first")
+check(StatusText.speakStatusItemTitle(started: false).contains("unavailable"), "the speak item says why it cannot speak")
+same(StatusText.speakStatusItemTitle(started: true), "Speak status", "the speak item after a good start")
+
+// The untested firmware notice is not marked done until it is spoken.
+func announcement(notice: Bool) -> AnnouncementInfo { AnnouncementInfo(id: 1, text: "t", phraseKey: "", untestedNotice: notice) }
+check(!CoreBridge.completesAtOnce(announcement(notice: true)), "the untested notice is not done at once")
+check(CoreBridge.completesAtOnce(announcement(notice: false)), "a plain announcement is done at once")
 
 if failures == 0 { print("All Swift tests passed.") }
 exit(failures == 0 ? 0 : 1)

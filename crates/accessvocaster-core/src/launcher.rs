@@ -64,14 +64,18 @@ impl ReaderLauncher for BundleLauncher {
 /// # Errors
 /// [`LaunchError`] unless the helper exists at `Contents/Helpers`, is a
 /// regular file and not a symbolic link, is executable, has an absolute
-/// canonical path, and lies inside the same `Contents` folder.
+/// canonical path, and lies inside the same `Contents` folder. The executable
+/// itself must sit in `Contents/MacOS`.
 pub fn reader_path_for(exe: &Path) -> Result<PathBuf, LaunchError> {
     let exe = exe.canonicalize().map_err(|_| LaunchError)?;
-    let contents = exe
-        .parent()
-        .and_then(Path::parent)
-        .ok_or(LaunchError)?
-        .to_path_buf();
+    let macos = exe.parent().ok_or(LaunchError)?;
+    let contents = macos.parent().ok_or(LaunchError)?.to_path_buf();
+    // The executable must sit in a folder named MacOS under one named Contents.
+    if macos.file_name() != Some("MacOS".as_ref())
+        || contents.file_name() != Some("Contents".as_ref())
+    {
+        return Err(LaunchError);
+    }
     let candidate = contents.join(HELPER[0]).join(HELPER[1]);
     let meta = std::fs::symlink_metadata(&candidate).map_err(|_| LaunchError)?;
     if !meta.file_type().is_file() || meta.permissions().mode() & 0o111 == 0 {

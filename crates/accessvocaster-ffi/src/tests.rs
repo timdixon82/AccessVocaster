@@ -206,32 +206,66 @@ fn version_is_the_same_in_the_header_and_the_library() {
     assert!(HEADER.contains(&format!("#define AV_ABI_VERSION {ABI_VERSION}u")));
 }
 
-#[test]
-fn header_declares_every_exported_function_and_nothing_else() {
-    let exported: Vec<&str> = SOURCE
+/// The function names in the Rust source and in the header, both sorted.
+fn exported_and_declared(source: &str, header: &str) -> (Vec<String>, Vec<String>) {
+    let mut exported: Vec<String> = source
         .lines()
         .filter_map(|l| {
             let l = l.trim_start();
             let rest = l
                 .strip_prefix("pub unsafe extern \"C\" fn ")
                 .or_else(|| l.strip_prefix("pub extern \"C\" fn "))?;
-            rest.split('(').next()
+            Some(rest.split('(').next()?.to_owned())
         })
         .collect();
-    assert!(exported.len() >= 14, "{exported:?}");
-    let declared: Vec<&str> = HEADER
+    let mut declared: Vec<String> = header
         .lines()
         .filter(|l| {
             !l.starts_with(' ') && !l.starts_with("typedef") && l.contains("av_") && l.contains('(')
         })
         .filter_map(|l| l.split('(').next()?.rsplit(['*', ' ']).next())
         .filter(|n| n.starts_with("av_"))
+        .map(str::to_owned)
         .collect();
-    let mut a = exported.clone();
-    let mut b = declared.clone();
-    a.sort_unstable();
-    b.sort_unstable();
-    assert_eq!(a, b, "the header and src/lib.rs differ");
+    exported.sort_unstable();
+    declared.sort_unstable();
+    (exported, declared)
+}
+
+#[test]
+fn header_declares_every_exported_function_and_nothing_else() {
+    let (exported, declared) = exported_and_declared(SOURCE, HEADER);
+    assert!(exported.len() >= 14, "{exported:?}");
+    assert_eq!(exported, declared, "the header and src/lib.rs differ");
+}
+
+#[test]
+fn the_drift_check_fails_when_one_side_has_an_extra_function() {
+    // A function only in the header.
+    let header = format!("{HEADER}\nint32_t av_invented(av_core *core);\n");
+    let (exported, declared) = exported_and_declared(SOURCE, &header);
+    assert_ne!(exported, declared, "an extra header function must be seen");
+    // A function only in the source.
+    let source = format!(
+        "{SOURCE}\npub unsafe extern \"C\" fn av_secret(core: *mut AvCore) -> i32 {{ 0 }}\n"
+    );
+    let (exported, declared) = exported_and_declared(&source, HEADER);
+    assert_ne!(exported, declared, "an extra source function must be seen");
+}
+
+#[test]
+fn a_time_that_goes_backwards_is_ignored() {
+    let rig = Rig::new();
+    // SAFETY: a live handle, one thread.
+    unsafe {
+        assert_eq!(av_poll(rig.handle, 10_000), AV_OK);
+        assert_eq!(av_poll(rig.handle, 5), AV_OK);
+        // SAFETY: the registry holds this live handle.
+        assert_eq!(
+            accessvocaster_core::Clock::now_ms(&(*rig.handle).clock),
+            10_000
+        );
+    }
 }
 
 #[test]
