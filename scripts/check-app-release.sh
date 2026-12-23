@@ -27,7 +27,7 @@ for f in "$@"; do
   fi
   if printf '%s\n' "$strings_out" | grep -q "${patterns[@]}"; then
     echo "FAIL: $f holds test code or Python:"
-    printf '%s\n' "$strings_out" | grep "${patterns[@]}" | head -5
+    printf '%s\n' "$strings_out" | grep -m 5 "${patterns[@]}"
     bad=1
     status=1
   fi
