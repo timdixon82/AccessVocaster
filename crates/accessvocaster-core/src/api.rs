@@ -5,7 +5,8 @@ use crate::clock::Clock;
 use crate::events::{Event, diff};
 use crate::notice::{self, Notices};
 use crate::policy::{
-    Announcement, Queue, announcement_for, notice_announcement, reminder_announcement,
+    Announcement, Queue, ToneId, announcement_for, notice_announcement, reminder_announcement,
+    requested_announcement,
 };
 use crate::reminder::Reminders;
 use crate::settings::{GAIN_SETTLE_MS, Settings, SettingsError};
@@ -62,6 +63,29 @@ pub enum OutputState {
     Lost,
 }
 
+/// What a front end needs to show the state, without any text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusView {
+    /// Whether a device is being read.
+    pub link: Link,
+    /// Another program holds the control interface.
+    pub busy: bool,
+    /// Mute of Host then Guest.
+    pub mute: [MuteView; 2],
+    /// Gain of Host then Guest in decibels, when known.
+    pub gain_db: [Option<u8>; 2],
+    /// Which microphone the front-panel dial controls, when known.
+    pub selection: Option<Mic>,
+    /// The chosen output is present.
+    pub output_ok: bool,
+    /// The computer is asleep.
+    pub asleep: bool,
+    /// The user chose "silence for now".
+    pub silenced: bool,
+    /// The firmware in use, when it is untested.
+    pub untested_firmware: Option<String>,
+}
+
 /// The core.
 pub struct Core {
     clock: Box<dyn Clock>,
@@ -74,6 +98,8 @@ pub struct Core {
     pending_bt_volume: Option<(u8, u64)>,
     output_ok: bool,
     asleep: bool,
+    /// The user chose "silence for now".
+    silenced: bool,
     silent: bool,
     last_message_ms: Option<u64>,
     last_busy_spoken_ms: Option<u64>,
@@ -83,17 +109,20 @@ impl Core {
     /// A core with a clock and settings.
     #[must_use]
     pub fn new(clock: Box<dyn Clock>, settings: Settings) -> Self {
+        let mut notices = Notices::default();
+        notices.load(&settings.notified_firmware);
         Self {
             clock,
             settings,
             state: State::DISCONNECTED,
-            notices: Notices::default(),
+            notices,
             queue: Queue::default(),
             reminders: Reminders::default(),
             pending_gain: [None; 2],
             pending_bt_volume: None,
             output_ok: true,
             asleep: false,
+            silenced: false,
             silent: false,
             last_message_ms: None,
             last_busy_spoken_ms: None,
@@ -233,9 +262,73 @@ impl Core {
     }
 
     /// The front end finished or abandoned an announcement.
-    pub fn announcement_done(&mut self, id: u64) {
+    ///
+    /// Returns true when this was the untested-firmware notice. The front end
+    /// must then store [`Core::settings_json`], so a restart does not repeat
+    /// the notice for the same firmware.
+    pub fn announcement_done(&mut self, id: u64) -> bool {
         self.queue.done(id);
-        self.notices.done(id);
+        let seen = self.notices.done(id);
+        if seen {
+            self.settings.notified_firmware = self.notices.seen_ids();
+        }
+        seen
+    }
+
+    /// "Silence for now": stop announcements and reminders until cleared.
+    pub fn set_silenced(&mut self, silenced: bool) {
+        if silenced == self.silenced {
+            return;
+        }
+        self.silenced = silenced;
+        if silenced {
+            self.queue.clear();
+            self.notices.dropped();
+            self.pending_gain = [None; 2];
+            self.pending_bt_volume = None;
+        }
+        self.sync_reminders();
+    }
+
+    /// Speak the current status on request. Ignores the speech setting.
+    pub fn request_status_speech(&mut self) {
+        if self.can_announce() {
+            let text = self.status_text();
+            self.queue.push(requested_announcement(ToneId::None, text));
+        }
+    }
+
+    /// Queue a test announcement on request.
+    pub fn request_test_announcement(&mut self) {
+        if self.can_announce() {
+            self.queue.push(requested_announcement(
+                ToneId::Connected,
+                "AccessVocaster test announcement.".into(),
+            ));
+        }
+    }
+
+    /// The state for a front end to show.
+    #[must_use]
+    pub fn status_view(&self) -> StatusView {
+        let mic = |m: Mic| match self.state.snapshot.mics[m.index()].gain_db {
+            Field::Known(db) => Some(db),
+            Field::Unknown => None,
+        };
+        StatusView {
+            link: self.state.link,
+            busy: self.state.busy,
+            mute: Mic::BOTH.map(|m| self.state.mute(m)),
+            gain_db: Mic::BOTH.map(mic),
+            selection: match self.state.snapshot.selection {
+                Field::Known(m) if self.state.link == Link::Connected => Some(m),
+                _ => None,
+            },
+            output_ok: self.output_ok,
+            asleep: self.asleep,
+            silenced: self.silenced,
+            untested_firmware: self.notices.current_text(),
+        }
     }
 
     /// The supervisor started a new reader after the old one failed. Raises
@@ -302,6 +395,7 @@ impl Core {
     /// [`SettingsError`]; nothing is changed on error.
     pub fn apply_settings_json(&mut self, text: &str) -> Result<(), SettingsError> {
         self.settings = self.settings.with_json(text)?;
+        self.notices.load(&self.settings.notified_firmware);
         self.sync_reminders();
         Ok(())
     }
@@ -322,7 +416,7 @@ impl Core {
     }
 
     fn can_announce(&self) -> bool {
-        self.output_ok && !self.asleep
+        self.output_ok && !self.asleep && !self.silenced
     }
 
     /// Move to a new state and handle the events.

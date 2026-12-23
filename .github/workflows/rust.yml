@@ -3,7 +3,9 @@
 # The Linux job runs every check, with the simulated transport only (no
 # libusb needed). The Windows job runs the protocol and core tests. The Mac
 # jobs also run the protocol and core tests, and the reader job builds the
-# release reader against system libusb and checks how it links. Each fuzz
+# release reader against system libusb and checks how it links. The app job
+# builds the Mac app (Rust core as a static library, Swift front end), runs
+# the Swift tests and checks the release app holds no test code. Each fuzz
 # target runs for 60 seconds per pull request; a longer run is scheduled in
 # fuzz-scheduled.yml.
 #
@@ -107,3 +109,31 @@ jobs:
         run: cargo clippy --locked -p vocaster-transport -p vocaster-reader --features vocaster-transport/rusb,vocaster-reader/rusb --all-targets -- -D warnings
       - name: Release reader links libusb dynamically and holds no simulated code
         run: bash scripts/check-reader-release.sh
+
+  app:
+    name: Mac app (Rust core through the C interface, Swift tests)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Install libusb and pkgconf (needed to build the reader that goes in the bundle)
+        run: brew install libusb pkgconf
+      - name: Swift tests (status text, settings file, bridge to the core)
+        run: sh macos/build.sh test
+      - name: Build the app
+        run: sh macos/build.sh
+      - name: Release app and reader hold no test code and no Python
+        run: |
+          bash scripts/check-app-release.sh build/AccessVocaster.app/Contents/MacOS/AccessVocaster target/release/libaccessvocaster_ffi.a
+          bash scripts/check-app-release.sh --reader build/AccessVocaster.app/Contents/Helpers/accessvocaster-reader
+      - name: The release check catches the test launcher when it is switched on
+        run: |
+          cargo build --locked --release -p accessvocaster-ffi --features test-launcher --target-dir target/with-test-launcher
+          if bash scripts/check-app-release.sh target/with-test-launcher/release/libaccessvocaster_ffi.a; then
+            echo "The release check did not catch the test launcher."
+            exit 1
+          fi

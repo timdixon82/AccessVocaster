@@ -346,6 +346,13 @@ pub fn notice_announcement(text: String, settings: &Settings) -> Option<Announce
     apply_output_settings(a, settings)
 }
 
+/// A spoken line the user asked for (status on demand, test announcement).
+/// It ignores the speech and tone settings: the user asked for it.
+#[must_use]
+pub fn requested_announcement(tone: ToneId, text: String) -> Announcement {
+    draft(tone, "", text, Priority::Status, SupersedeGroup::None)
+}
+
 /// A tone-only reminder. The spoken variant is off, so there is no phrase.
 #[must_use]
 pub fn reminder_announcement(mic: Mic, settings: &Settings) -> Option<Announcement> {

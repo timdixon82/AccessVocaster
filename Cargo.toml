@@ -5,6 +5,7 @@ members = [
     "crates/vocaster-transport",
     "crates/accessvocaster-core",
     "crates/vocaster-reader",
+    "crates/accessvocaster-ffi",
 ]
 
 [workspace.package]
