@@ -1,5 +1,7 @@
 # Protocol facts: Focusrite Vocaster Two (firmware 1769)
 
+This is a technical page for developers and uses terms such as little-endian, bcdDevice and USB without explanation.
+
 Date written: 2026-12-23. Status: signed by Jed on 2026-12-23.
 
 This page lists the device facts that AccessVocaster uses. It holds numbers, layouts and rules only. It holds no vendor descriptor, no vendor register map and no code from any other project. Future code is written from this page, with no other driver source open.

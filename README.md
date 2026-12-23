@@ -22,7 +22,7 @@ It can read: Host and Guest mute, microphone gain, Enhance, Auto Gain, phantom p
 
 ## Honest limits
 
-- Only Host mute has been confirmed by a real button press. Guest mute is read but its press has not been tested.
+- Host mute, gain and Enhance have been confirmed by a physical change on the device. Guest mute is read but its press has not been tested.
 - The headphone volume knobs do not appear in the device data. The app cannot announce them.
 - Bluetooth power is not proof that a phone is connected.
 - No test has yet been run with VoiceOver or JAWS speech together with this app.
@@ -32,7 +32,7 @@ It can read: Host and Guest mute, microphone gain, Enhance, Auto Gain, phantom p
 
 ## Privacy
 
-No data leaves your computer. The app has no network code. It stores your settings and generated speech on your Mac only. It does not record or send audio. Do not paste logs that contain device names or serial numbers into a public issue.
+No data leaves your computer. The app has no network code. It stores your settings on your Mac only. It does not record or send audio. Do not paste logs that contain device names or serial numbers into a public issue.
 
 ## Build and test
 
@@ -50,11 +50,17 @@ Build only the device reader:
 
 The reader prints one JSON line per change. Stop it with Control-C. If it reports the control interface is busy, close Vocaster Hub.
 
-Build the Mac menu-bar app, which also generates its tones and cached speech on your machine with the system voice:
+Build the Mac menu-bar app, which also generates its tones on your machine:
 
     ./macos/build.sh
 
+The default build contains no speech files. The app then speaks at run time with your own Mac's system voice. To cache speech inside the app for your own use only, run `./macos/build.sh --with-local-speech`. Never share an app built that way.
+
 On first launch the app is silent until you choose an announcement output from its menu. No login item is installed.
+
+## Release gates
+
+- A release build must not contain Apple-generated speech. Build releases with `./macos/build.sh` and no flags, and check that the app has no `speech` folder in its Resources.
 
 ## More documents
 
