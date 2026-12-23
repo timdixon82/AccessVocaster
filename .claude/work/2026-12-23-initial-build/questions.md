@@ -19,3 +19,7 @@ Q17 Default hotkeys Control+Shift+Command+S (Mac), Ctrl+Alt+Shift+S (Windows): A
 Q18 Exclude Bluetooth outputs from the 100 ms target, and measure gain from the end of its 180 ms settle: A yes to both (recommended), B no.
 Q19 Minimum macOS 13: A yes (recommended), B other.
 Q20 Tone and speech start together for mute and unmute: A together (recommended), B tone first.
+
+Q21 Apple Developer ID signing and notarisation: A later, ad-hoc signing until first tested build (recommended), B now.
+Q22 Mac app direct download only, no Mac App Store: A yes (recommended), B also App Store.
+Q23 Global hotkeys user-set, unset by default: A yes (recommended; supersedes the Q17 defaults), B keep defaults.
