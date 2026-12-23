@@ -127,11 +127,46 @@ fn a_stalled_transfer_times_out_and_the_reader_recovers() {
 }
 
 #[test]
+fn a_stalled_exchange_never_outlasts_the_supervisor_watchdog() {
+    let (mut r, h) = rig("0 plug\n1000 stall=1\n5000 stall=0\n");
+    let mut longest_step = 0;
+    let mut stamps: Vec<u64> = Vec::new();
+    while h.now_ms() < 9_000 {
+        let before = h.now_ms();
+        r.step(&mut |l| {
+            stamps.push(match l {
+                Line::Heartbeat { t } | Line::Fault { t, .. } | Line::Snapshot { t, .. } => t,
+            });
+        });
+        longest_step = longest_step.max(h.now_ms() - before);
+    }
+    assert!(longest_step <= 1_000, "one step took {longest_step} ms");
+    // The supervisor restarts the reader when no line arrives for the
+    // watchdog period. Check every gap, including the one up to the end.
+    let mut last = 0;
+    for t in stamps.iter().copied().chain([h.now_ms()]) {
+        assert!(
+            t - last < accessvocaster_core::SUPERVISOR_WATCHDOG_MS,
+            "gap {last} to {t}"
+        );
+        last = t;
+    }
+}
+
+#[test]
 fn garbage_replies_make_fields_unknown_without_announcing_and_then_stop_reads() {
     let (mut r, h) = rig("0 plug\n1000 garbage=1\n1500 garbage=0\n");
     let lines = run(&mut r, &h, 3_000);
-    // The connection stays up: garbage is dropped, not announced.
-    assert!(faults(&lines).is_empty(), "{:?}", faults(&lines));
+    // The connection stays up: garbage is dropped, not announced. Exactly one
+    // invalid_reply fault marks the registers being disabled.
+    let f = faults(&lines);
+    assert_eq!(
+        f.iter().filter(|(_, c)| *c == Fault::InvalidReply).count(),
+        1,
+        "{f:?}"
+    );
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(r.state(), State::Running);
     let s = snapshots(&lines);
     assert!(s.len() >= 2);
     // While garbage flows every register is unknown.

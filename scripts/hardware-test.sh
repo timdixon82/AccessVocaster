@@ -3,7 +3,7 @@
 # Plain text prompts, one step at a time. Each step waits for Return, shows
 # what the reader reports as text, and asks whether it matched. No colour, no
 # menu, no mouse. The script only starts the reader and reads its lines: it
-# never writes to the device. The result file holds step numbers and results,
+# never changes a setting on the device. The result file holds step numbers and results,
 # the reader version and the firmware number, and no serial number, Bluetooth
 # address or device name.
 #
@@ -200,8 +200,8 @@ wait_return() {
   read -r _ || exit 1
 }
 
-ask_match() { # sets $answer to y, n or s
-  say "Did it match? Type y, n or s to skip, then Return."
+ask_match() { # ask_match [question]; sets $answer to y, n or s
+  say "${1:-Did it match?} Type y for yes, n for no or s to skip, then Return."
   if [ "$dry" -eq 1 ]; then answer=y; say "  (dry run answers y)"; return; fi
   while true; do
     read -r answer || exit 1
@@ -212,8 +212,8 @@ ask_match() { # sets $answer to y, n or s
   done
 }
 
-record() { # record <step> <title>
-  ask_match
+record() { # record <step> <title> [question]
+  ask_match "${3:-}"
   case "$answer" in
     y) r=pass ;;
     n) r=fail ;;
@@ -239,7 +239,8 @@ mkdir -p "$results_dir"
 } > "$result_file"
 
 say "AccessVocaster hardware test. $total steps."
-say "This script only starts the reader and reads its lines. It never writes to the Vocaster."
+say "This script only starts the reader and reads its lines. It never changes a setting on the Vocaster."
+say "It is safe to stop at any time: press Control and C. The result so far is kept."
 say "At each step: do what it says, press Return, read the text, then answer y, n or s."
 if [ "$dry" -eq 1 ]; then say "DRY RUN: simulated device, no hardware is touched, prompts answer themselves."; fi
 say ""
@@ -349,12 +350,13 @@ while [ "$n" -lt "$cycles" ]; do
 done
 say "  Finished: $ok of $cycles cycles reached connected."
 printf 'cycles connected: %s of %s\n' "$ok" "$cycles" >> "$result_file"
-say "Stop the music. Did you hear or record any dropout?"
-record 10 "audio coexistence over $cycles cycles (y means no dropout)"
+say "Stop the music and listen to the recording."
+record 10 "audio coexistence over $cycles cycles" "Was the music and the recording free of any dropout, click or gap?"
 
 begin 11 "Kill the reader"
 say "The script starts the reader, then stops it hard, then starts a new one, as the app will."
 say "Expected: Reader restarted, once, within four seconds, and connected again."
+say "The words Reader restarted come from this script, not from the app."
 say "Press Return to run it."
 wait_return
 start_reader

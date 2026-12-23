@@ -15,7 +15,8 @@
 //!    exists in the trait, so none can be called.
 //! 3. A control transfer whose request or direction is not one of the three
 //!    known pairs is refused before it reaches the transport.
-//! 4. Every transfer has a timeout of one second at most.
+//! 4. Every transfer has a timeout of one second at most, and one exchange
+//!    (send, wait, receive) takes one second at most.
 //! 5. A reply longer than the declared buffer, or with a nonzero error field,
 //!    is refused. A session-start command is sent at most once per open.
 //! 6. A busy claim is the typed error [`TransportError::Busy`]. It is never
@@ -32,8 +33,8 @@ mod rusb_transport;
 pub mod sim;
 
 pub use device::{
-    CONTROL_INTERFACE, Device, MAX_TRANSFER_TIMEOUT, NOTIFICATION_POLL, NOTIFICATION_POLLS,
-    check_transfer,
+    CONTROL_INTERFACE, Device, EXCHANGE_TRANSFER_TIMEOUT, MAX_TRANSFER_TIMEOUT, NOTIFICATION_POLL,
+    NOTIFICATION_POLLS, check_transfer,
 };
 pub use error::{Refusal, TransportError};
 #[cfg(feature = "rusb")]
@@ -83,6 +84,10 @@ pub trait Transport {
     fn open(&mut self) -> Result<DeviceInfo, TransportError>;
 
     /// Send `data` to the control interface (host to device).
+    ///
+    /// The transport checks the request type, request and timeout only. It
+    /// does not check the payload: the closed set of commands is enforced by
+    /// [`Device`], which must be the only caller.
     ///
     /// # Errors
     /// [`TransportError::Timeout`] or [`TransportError::Io`].

@@ -133,6 +133,8 @@ impl Transport for RusbTransport {
         Err(TransportError::NotFound)
     }
 
+    // Checks type, request and timeout only. The payload gate lives in
+    // `Device`, the only caller.
     fn control_out(
         &mut self,
         request_type: u8,

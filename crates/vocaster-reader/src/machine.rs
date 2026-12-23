@@ -271,6 +271,9 @@ impl<T: Transport, C: Clock> Reader<T, C> {
                 self.bad_in_a_row[i] += 1;
                 if self.bad_in_a_row[i] >= MAX_BAD_REPLIES {
                     self.disabled[i] = true;
+                    // One fault line for the run, so a screen reader user
+                    // hears that part of the readout has stopped.
+                    self.emit_fault(Fault::InvalidReply, out);
                 }
                 true
             }

@@ -15,11 +15,14 @@ pub const CONTROL_INTERFACE: u8 = 3;
 /// The longest any transfer or wait may take (rule 4).
 pub const MAX_TRANSFER_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// One notification wait while a reply is pending (facts page: ten polls of
-/// 150 ms).
-pub const NOTIFICATION_POLL: Duration = Duration::from_millis(150);
-/// Notification waits before giving up on a reply.
-pub const NOTIFICATION_POLLS: u32 = 10;
+/// Timeout for each of the two control transfers in one exchange.
+pub const EXCHANGE_TRANSFER_TIMEOUT: Duration = Duration::from_millis(250);
+/// One notification wait while a reply is pending.
+pub const NOTIFICATION_POLL: Duration = Duration::from_millis(100);
+/// Notification waits before giving up on a reply. With the two transfer
+/// timeouts, one exchange takes at most 1 s, so a stalled device cannot hold
+/// the reader silent past the supervisor's 3 s watchdog.
+pub const NOTIFICATION_POLLS: u32 = 5;
 
 /// Vendor-specific interface class.
 const VENDOR_CLASS: u8 = 255;
@@ -110,10 +113,10 @@ impl<T: Transport> Device<T> {
             session_start_sent: [false; 2],
         });
         // Start-up read, pause, then the two session-start commands, once each.
-        check_transfer(0xA1, 0, MAX_TRANSFER_TIMEOUT)?;
-        let startup = self
-            .transport
-            .control_in(0xA1, 0, STARTUP_READ_LEN, MAX_TRANSFER_TIMEOUT)?;
+        check_transfer(0xA1, 0, EXCHANGE_TRANSFER_TIMEOUT)?;
+        let startup =
+            self.transport
+                .control_in(0xA1, 0, STARTUP_READ_LEN, EXCHANGE_TRANSFER_TIMEOUT)?;
         if startup.len() > STARTUP_READ_LEN {
             return Err(TransportError::Io);
         }
@@ -174,7 +177,7 @@ impl<T: Transport> Device<T> {
             }
             session.session_start_sent[i] = true;
         }
-        let t = MAX_TRANSFER_TIMEOUT;
+        let t = EXCHANGE_TRANSFER_TIMEOUT;
         check_transfer(0x21, 2, t)?;
         self.transport.control_out(0x21, 2, &request.encode(), t)?;
         self.wait_reply_ready()?;
@@ -195,7 +198,7 @@ impl<T: Transport> Device<T> {
             .map_err(TransportError::InvalidReply)
     }
 
-    /// Wait up to ten polls of 150 ms for bit 0 (reply ready).
+    /// Wait up to five polls of 100 ms for bit 0 (reply ready).
     fn wait_reply_ready(&mut self) -> Result<(), TransportError> {
         for _ in 0..NOTIFICATION_POLLS {
             if let Some(n) = self.transport.wait_notification(NOTIFICATION_POLL)?
