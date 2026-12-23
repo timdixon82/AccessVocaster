@@ -308,9 +308,19 @@ fn dropping_the_supervisor_kills_the_reader() {
 fn a_reader_whose_output_pipe_is_closed_exits_by_itself() {
     // The app was killed: nothing reads the pipe. The reader's write fails
     // and it stops (a closed pipe is the parent going away).
-    let scn = scenario("connect");
+    // The scenario must write far more than a pipe holds (64 KiB on Linux),
+    // or a fast reader can finish into the buffer before the pipe closes and
+    // exit 0. With this much output it is blocked or failing on the closed pipe.
+    let mut text = String::from("500 plug\n");
+    for i in 0..20_000 {
+        text.push_str(&format!("{} mute=1,{}\n", 1000 + i, i % 2));
+    }
+    text.push_str("30000 end\n");
+    let scn = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("closed-pipe.scn");
+    fs::write(&scn, text).unwrap();
     let mut child = Command::new(BIN)
-        .args(["--scenario", &scn])
+        .arg("--scenario")
+        .arg(&scn)
         .env_clear()
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
