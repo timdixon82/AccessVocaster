@@ -1,0 +1,73 @@
+# Runner pin: jobs use ubuntu-24.04, not ubuntu-latest. ubuntu-latest now
+# resolves to Ubuntu 26.04, where the Playwright chromium install and the
+# Pa11y browser launch fail. Revisit once Playwright supports 26.04.
+
+# ── PRIVATE REPOS: THIS WORKFLOW SKIPS ITSELF ──────────────────────────────────
+# CodeQL requires GitHub Advanced Security. On a private repository without
+# Advanced Security enabled, code scanning is not available and the analysis
+# fails. The job below therefore runs only when the repository is public.
+# On a private repository the job is reported as skipped, not failed.
+# If a private repository later gets Advanced Security, remove the "if" line
+# on the analyze job to turn the scan on.
+# ───────────────────────────────────────────────────────────────────────────────
+
+# CodeQL static analysis.
+#
+# Action versions were verified against GitHub and pinned to commit SHAs
+# on 2026-05-30. The version tag is in the trailing comment.
+#
+# CodeQL does not support PHP, and on a free GitHub account it is not
+# available for a private repository. This workflow covers JavaScript for
+# a public static project. For a private PHP or WordPress project, remove
+# this workflow and rely on the Semgrep job in security.yml instead.
+#
+# Language selection is archetype-aware: a project whose .github/ci-archetype
+# declares python-tool has no JavaScript at all, so CodeQL's "Initialise"
+# step analyses Python instead. Every other archetype keeps the existing
+# JavaScript default. A hardcoded "languages: javascript" would silently
+# analyse nothing in a Python-only repository — a false-green signal, not
+# real coverage, which is the defect this gate closes. See
+# jacob-ci-archetypes.md and docs/decisions/001-python-tool-ci-archetype.md
+# in Lire RSS Hermes.
+
+name: CodeQL
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'  # weekly, Monday morning
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Check the CI archetype
+        id: archetype
+        run: |
+          if [ -f .github/ci-archetype ]; then
+            value=$(tr -d '[:space:]' < .github/ci-archetype)
+          else
+            value=""
+          fi
+          if [ "$value" = "python-tool" ]; then
+            echo "codeql_language=python" >> "$GITHUB_OUTPUT"
+          else
+            echo "codeql_language=javascript" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          languages: ${{ steps.archetype.outputs.codeql_language }}
+      - name: Analyse
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5

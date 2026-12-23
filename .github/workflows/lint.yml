@@ -1,0 +1,178 @@
+# Runner pin: jobs use ubuntu-24.04, not ubuntu-latest. ubuntu-latest now
+# resolves to Ubuntu 26.04, where the Playwright chromium install and the
+# Pa11y browser launch fail. Revisit once Playwright supports 26.04.
+
+# Team standard lint gate for pull requests.
+#
+# Runs on every pull request. Stops bad code before it lands rather than
+# blocking a deploy of already-merged code (see Jacob's decision to move
+# linting out of deploy.yml and onto pull_request).
+#
+# Reference implementation: Image Colour Contrast Checker deploy.yml lint job,
+# which runs npm run lint:html, npm run lint:css, and npm run lint:js.
+#
+# Replace the npm run lint placeholder in the "Lint" step below with the
+# actual lint commands for this project. Common examples:
+#   npm run lint:html
+#   npm run lint:css
+#   npm run lint:js
+#
+# The npm steps are gated on a root package.json, so a static-content
+# project (no manifest, no build) does not fail this workflow for lacking
+# one. That archetype instead gets an HTML/CSS-validation-only path, using
+# a pinned tool manifest at ci-tools/lint-tools/package.json — the same
+# pattern accessibility.yml uses for its accessibility tools — so
+# Dependabot can still track and bump the validators' versions.
+#
+# A project whose .github/ci-archetype declares python-tool has no HTML,
+# CSS, or JavaScript package manifest at all, so both the npm steps and the
+# static-content HTML/CSS validation path are skipped for it. There is no
+# established Python lint standard on this team yet (no ruff/flake8
+# configuration convention), so this is an honest, visible gap rather than
+# a silently weakened gate: a log-only step below says so plainly. See
+# jacob-ci-archetypes.md and docs/decisions/001-python-tool-ci-archetype.md
+# in Lire RSS Hermes, where this archetype was first introduced.
+#
+# A project whose .github/ci-archetype declares wordpress-theme may or may
+# not have a root package.json. If it does (a theme with its own JS/CSS
+# tooling, for example Tim Dixon WordPress Theme), the ordinary npm path
+# above already lints it correctly and nothing further is needed. If it
+# does not (a theme that is PHP-only at the root, for example LLBS Website),
+# the npm steps and the static-content HTML/CSS validation path are both
+# skipped, and a PHP syntax check runs instead. This is a syntax-only check
+# (php -l), not the fuller PHP_CodeSniffer/WordPress-coding-standards check
+# described in docs/stacks/wordpress.md — that is a known follow-up, not yet
+# wired into this template. See docs/decisions/ for the archetype record.
+#
+# Action versions are pinned to commit SHAs verified on 2026-05-21. The
+# version tag is shown in the trailing comment. Update the SHA and the
+# comment together when upgrading an action.
+
+name: Lint
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Check for a python-tool or wordpress-theme archetype declaration
+        # Reads .github/ci-archetype, trimmed of surrounding whitespace and
+        # newlines, mirroring the equivalent step in ci.yml and
+        # accessibility.yml. A python-tool project has no HTML, CSS, or
+        # JavaScript package manifest at all, so the Node.js setup and every
+        # validation step below are skipped for it. A wordpress-theme
+        # project is handled further below: the npm and static-content
+        # paths already cover it correctly when it has a root package.json,
+        # so is_wordpress_theme only changes behaviour when there is none.
+        id: archetype
+        run: |
+          if [ -f .github/ci-archetype ]; then
+            value=$(tr -d '[:space:]' < .github/ci-archetype)
+          else
+            value=""
+          fi
+          if [ "$value" = "python-tool" ]; then
+            echo "is_python_tool=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_python_tool=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$value" = "wordpress-theme" ]; then
+            echo "is_wordpress_theme=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_wordpress_theme=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js
+        # Skipped for a wordpress-theme project with no root package.json
+        # (for example LLBS Website): that combination has neither an npm
+        # project nor a ci-tools/lint-tools manifest, so setup-node's cache
+        # resolution against cache-dependency-path below fails hard with
+        # "Some specified paths were not resolved" rather than skipping
+        # gracefully. Every other case (non-wordpress-theme, or
+        # wordpress-theme with a package.json) still runs Node setup as
+        # before.
+        if: steps.archetype.outputs.is_python_tool != 'true' && (steps.archetype.outputs.is_wordpress_theme != 'true' || hashFiles('package.json') != '')
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: ci-tools/lint-tools/package-lock.json
+
+      - name: Install dependencies
+        if: steps.archetype.outputs.is_python_tool != 'true' && hashFiles('package.json') != ''
+        run: npm ci
+
+      - name: Lint
+        # Replace with your project's lint command(s). Common examples:
+        # npm run lint:html, npm run lint:css, npm run lint:js.
+        # Not conditioned on is_wordpress_theme: hashFiles('package.json')
+        # already correctly includes a wordpress-theme project that has its
+        # own npm project (for example Tim Dixon WordPress Theme) and
+        # excludes one that doesn't (for example LLBS Website).
+        if: steps.archetype.outputs.is_python_tool != 'true' && hashFiles('package.json') != ''
+        run: npm run lint
+
+      # --- static-content archetype: no package.json, so validate markup
+      # and styles directly, using the pinned tool manifest below instead
+      # of an application manifest that does not otherwise exist. ---
+      - name: Install HTML/CSS validation tools (static-content)
+        if: steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') == ''
+        run: npm ci
+        working-directory: ci-tools/lint-tools
+
+      - name: Add validation tools to PATH
+        if: steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') == ''
+        run: echo "$GITHUB_WORKSPACE/ci-tools/lint-tools/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Validate HTML (static-content)
+        if: steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') == ''
+        run: |
+          find . -name '*.html' -not -path './.git/*' -not -path './.github/*' -not -path './ci-tools/*' -not -path './node_modules/*' -print0 \
+            | xargs -0 --no-run-if-empty html-validate --config ci-tools/lint-tools/.htmlvalidate.json
+
+      - name: Validate CSS (static-content)
+        if: steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') == ''
+        run: |
+          find . -name '*.css' -not -path './.git/*' -not -path './.github/*' -not -path './ci-tools/*' -not -path './node_modules/*' -print0 \
+            | xargs -0 --no-run-if-empty stylelint --config ci-tools/lint-tools/.stylelintrc.json
+
+      # --- wordpress-theme archetype, no root package.json: a PHP-only
+      # theme (for example LLBS Website) has neither an npm project nor a
+      # ci-tools/lint-tools manifest, so the paths above do not apply. Run a
+      # syntax-only PHP check instead. A wordpress-theme project that DOES
+      # have a root package.json (for example Tim Dixon WordPress Theme)
+      # never reaches this step: the npm path above already lints it. ---
+      - name: Check PHP syntax (wordpress-theme, no package.json)
+        if: steps.archetype.outputs.is_wordpress_theme == 'true' && hashFiles('package.json') == ''
+        run: |
+          find . -name '*.php' -not -path './.git/*' -not -path './.github/*' -not -path './ci-tools/*' -not -path './node_modules/*' -not -path './vendor/*' \
+            -exec php -l {} \; | grep -v "No syntax errors" | tee /tmp/php-errors.txt
+          [ ! -s /tmp/php-errors.txt ]
+
+      - name: Note that no Python lint standard exists yet (python-tool)
+        # Non-blocking, log-only. This is an honest, visible gap, not a
+        # silently weakened gate: unlike the browser-extension archetype's
+        # accessibility gate, which moves to a real alternate check
+        # (Playwright), there is currently no equivalent home for
+        # Python-specific linting (for example ruff or flake8) in this
+        # project's or the team's stack standards.
+        if: steps.archetype.outputs.is_python_tool == 'true'
+        run: |
+          echo "This project's .github/ci-archetype declares python-tool."
+          echo "There is no Python-specific lint standard on this team yet"
+          echo "(no ruff/flake8 configuration convention), so this job is a"
+          echo "deliberate no-op for this archetype. This is a known gap,"
+          echo "not a hidden one; see docs/coding-standards.md for the"
+          echo "team's current per-stack lint coverage."

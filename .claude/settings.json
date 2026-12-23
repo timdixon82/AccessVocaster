@@ -1,0 +1,292 @@
+{
+  "outputStyle": "tim-screenreader",
+  "permissions": {
+    "allow": [
+      "mcp__plugin_chrome-devtools-mcp_chrome-devtools__take_screenshot",
+      "Bash(ls)",
+      "Bash(ls -*)",
+      "Bash(ls /*)",
+      "Bash(pwd)",
+      "Bash(whoami)",
+      "Bash(file *)",
+      "Bash(stat *)",
+      "Bash(wc *)",
+      "Bash(git status)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git show *)",
+      "Bash(git remote -v)",
+      "Bash(git branch --list *)",
+      "Bash(git config --list)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list *)",
+      "Bash(gh repo view *)",
+      "Bash(mkdir)",
+      "Bash(mkdir *)",
+      "Bash(bash scripts/review-precheck.sh)",
+      "Bash(bash scripts/review-precheck.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/review-precheck.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/review-precheck.sh *)",
+      "Bash(bash scripts/tier-suggest.sh)",
+      "Bash(bash scripts/tier-suggest.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/tier-suggest.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/tier-suggest.sh *)",
+      "Bash(bash scripts/wiki-log.sh)",
+      "Bash(bash scripts/wiki-log.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/wiki-log.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/wiki-log.sh *)",
+      "Bash(bash scripts/wiki-lint.sh)",
+      "Bash(bash scripts/wiki-lint.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/wiki-lint.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/wiki-lint.sh *)",
+      "Bash(bash scripts/handoff.sh)",
+      "Bash(bash scripts/handoff.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/handoff.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/handoff.sh *)",
+      "Bash(bash scripts/token-report.sh)",
+      "Bash(bash scripts/token-report.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/token-report.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/token-report.sh *)",
+      "Bash(bash scripts/tasks.sh)",
+      "Bash(bash scripts/tasks.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/tasks.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/tasks.sh *)",
+      "Bash(bash scripts/next-q.sh)",
+      "Bash(bash scripts/next-q.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/next-q.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/next-q.sh *)",
+      "Bash(bash scripts/open-questions.sh)",
+      "Bash(bash scripts/open-questions.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/open-questions.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/open-questions.sh *)",
+      "Bash(bash scripts/blockers.sh)",
+      "Bash(bash scripts/blockers.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/blockers.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/blockers.sh *)",
+      "Bash(bash scripts/status.sh)",
+      "Bash(bash scripts/status.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/status.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/status.sh *)",
+      "Bash(bash scripts/status-lint.sh)",
+      "Bash(bash scripts/status-lint.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/status-lint.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/status-lint.sh *)",
+      "Bash(bash scripts/work-status.sh)",
+      "Bash(bash scripts/work-status.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/work-status.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/work-status.sh *)",
+      "Bash(bash scripts/projects.sh)",
+      "Bash(bash scripts/projects.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/projects.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/projects.sh *)",
+      "Bash(bash scripts/project-map.sh)",
+      "Bash(bash scripts/project-map.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/project-map.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/project-map.sh *)",
+      "Bash(bash scripts/usage.sh)",
+      "Bash(bash scripts/usage.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/usage.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/usage.sh *)",
+      "Bash(bash scripts/set-current.sh)",
+      "Bash(bash scripts/set-current.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/set-current.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/set-current.sh *)",
+      "Bash(bash scripts/check-current.sh)",
+      "Bash(bash scripts/check-current.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/check-current.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/check-current.sh *)",
+      "Bash(bash scripts/ds-version-check.sh)",
+      "Bash(bash scripts/ds-version-check.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/ds-version-check.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/ds-version-check.sh *)",
+      "Bash(bash scripts/accessibility-regression.sh)",
+      "Bash(bash scripts/accessibility-regression.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/accessibility-regression.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/accessibility-regression.sh *)",
+      "Bash(bash scripts/check-alt-text.sh)",
+      "Bash(bash scripts/check-alt-text.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/check-alt-text.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/check-alt-text.sh *)",
+      "Bash(bash scripts/test-claude-md-sync.sh)",
+      "Bash(bash scripts/test-claude-md-sync.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-claude-md-sync.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-claude-md-sync.sh *)",
+      "Bash(bash scripts/test-deploy-publish.sh)",
+      "Bash(bash scripts/test-deploy-publish.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-deploy-publish.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-deploy-publish.sh *)",
+      "Bash(bash scripts/test-discover-projects.sh)",
+      "Bash(bash scripts/test-discover-projects.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-discover-projects.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-discover-projects.sh *)",
+      "Bash(bash scripts/test-pre-tool-use.sh)",
+      "Bash(bash scripts/test-pre-tool-use.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-pre-tool-use.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-pre-tool-use.sh *)",
+      "Bash(bash scripts/test-hook-hardening.sh)",
+      "Bash(bash scripts/test-hook-hardening.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-hook-hardening.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-hook-hardening.sh *)",
+      "Bash(bash scripts/test-sync-all-summary.sh)",
+      "Bash(bash scripts/test-sync-all-summary.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-sync-all-summary.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-sync-all-summary.sh *)",
+      "Bash(bash scripts/test-sync-staging.sh)",
+      "Bash(bash scripts/test-sync-staging.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-sync-staging.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-sync-staging.sh *)",
+      "Bash(bash scripts/test-token-tools.sh)",
+      "Bash(bash scripts/test-token-tools.sh *)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-token-tools.sh)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/test-token-tools.sh *)",
+      "Bash(bash scripts/split-answers.sh --dry-run)",
+      "Bash(bash /Users/timdixon/Code/AgentTeam/scripts/split-answers.sh --dry-run)",
+      "Bash(grep *)",
+      "Bash(cat /Users/timdixon/Code/*)",
+      "Bash(head /Users/timdixon/Code/*)",
+      "Bash(tail /Users/timdixon/Code/*)",
+      "Bash(diff /Users/timdixon/Code/*)",
+      "Bash(cmp /Users/timdixon/Code/*)",
+      "Bash(realpath *)",
+      "Bash(sha256sum *)",
+      "Bash(shasum *)",
+      "Bash(cut *)",
+      "Bash(tr *)",
+      "Bash(comm *)",
+      "Bash(basename *)",
+      "Bash(dirname *)",
+      "Bash(shellcheck *)",
+      "Bash(semgrep scan --config p/default --error)"
+    ],
+    "ask": [
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/.claude/agents/**)",
+      "Edit(//**/.claude/hooks/**)",
+      "Edit(//**/.claude/settings.json)",
+      "Edit(//**/.claude/settings.local.json)",
+      "Edit(//**/.claude/agents/**)"
+    ],
+    "deny": [
+      "Bash(find * -exec*)",
+      "Bash(find * -execdir*)",
+      "Bash(find * -ok*)",
+      "Bash(find * -okdir*)",
+      "Bash(find * -delete*)",
+      "Bash(find * -fprint*)",
+      "Bash(find * -fls*)",
+      "Bash(sort -o*)",
+      "Bash(sort * -o*)",
+      "Bash(sort --output*)",
+      "Bash(sort * --output*)",
+      "Bash(sort --compress-program*)",
+      "Bash(sort * --compress-program*)",
+      "Bash(git * -c *)",
+      "Bash(git * --config-env*)",
+      "Bash(git * --output*)",
+      "Bash(git -c *)",
+      "Bash(git push *--mirr*)",
+      "Bash(git push *--prune*)",
+      "Bash(git push * --del*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push --force-with-lease*)",
+      "Bash(git push * --force-with-lease*)",
+      "Bash(git push --delete*)",
+      "Bash(git push * --delete*)",
+      "Bash(git branch -D*)",
+      "Bash(git branch -d*)",
+      "Bash(git branch --delete*)",
+      "Bash(git filter-branch*)",
+      "Bash(git filter-repo*)",
+      "Bash(gh repo delete*)",
+      "mcp__github__delete_repository",
+      "mcp__github__delete_branch",
+      "Read(./Inputs/archive/**)",
+      "Read(./outputs/archive/**)",
+      "Read(./.understand-anything/**)",
+      "Read(./.playwright-mcp/**)",
+      "Read(./test-results/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__github.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-use.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|mcp__github.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-tool-use.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-stop.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/user-prompt-submit.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

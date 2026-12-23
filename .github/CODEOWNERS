@@ -1,0 +1,21 @@
+# CODEOWNERS
+#
+# Every path is owned by @timdixon82, who is the only human reviewer.
+# The comments record which agent is responsible for each area, so the
+# team knows where to route work. The agents are not GitHub accounts.
+
+* @timdixon82
+
+# CLAUDE.md and .claude/agents/  - the team itself. Changes go through Sonja.
+# docs/                          - the wiki. Ingested and linted by Sonja.
+# .claude/commands/, .claude/hooks/ - the command and safety layer.
+# src/ and application code      - built by Sean, reviewed by Jed, tested by Carol.
+# .github/workflows/             - the release process. Owned with Neil.
+# templates/.github/scripts/     - the Pages deploy check script, copied into every project.
+#                                  Reviewed by Jed; the single owner rule above already covers it.
+#                                  The explicit rules below keep the owner visible if the
+#                                  catch-all line is ever narrowed. Project repositories add
+#                                  the same two rules for .github/scripts/ and
+#                                  .github/deploy-publish.txt in their migration pull requests.
+/templates/.github/scripts/ @timdixon82
+/templates/.github/deploy-publish.txt @timdixon82

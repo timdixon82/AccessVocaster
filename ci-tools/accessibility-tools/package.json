@@ -1,0 +1,14 @@
+{
+  "name": "accessibility-tools",
+  "description": "CI accessibility tools. Kept here so Dependabot can track and propose version bumps. Installed in the accessibility workflow via npm ci.",
+  "private": true,
+  "devDependencies": {
+    "@axe-core/cli": "4.14.1",
+    "pa11y": "10.0.0",
+    "wait-on": "9.5.1"
+  },
+  "overrides": {
+    "adm-zip": "^0.6.0",
+    "basic-ftp": "^6.2.1"
+  }
+}
