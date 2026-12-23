@@ -1,6 +1,6 @@
 # Protocol facts: Focusrite Vocaster Two (firmware 1769)
 
-Date written: 2026-12-23. Status: draft for Jed's signature.
+Date written: 2026-12-23. Status: signed by Jed on 2026-12-23.
 
 This page lists the device facts that AccessVocaster uses. It holds numbers, layouts and rules only. It holds no vendor descriptor, no vendor register map and no code from any other project. Future code is written from this page, with no other driver source open.
 
@@ -57,10 +57,10 @@ Only these three commands are allowed. A fourth needs a new review.
 Proposed classification: commands 0 and 2 initialise the session and do not select or change any setting. Evidence:
 
 - They carry no payload that names a setting.
-- The Linux driver sends the same pair at every probe (Linux driver, init and packet code; reference: sound/usb/mixer_scarlett2.c as read 2026-12-23 (10,203 lines): packet, send and receive at lines 2776 to 3002; init at lines 9080 to 9138; line numbers will drift. Signature: left blank for Jed).
+- The Linux driver sends the same pair at every probe (Linux driver, init and packet code; reference: sound/usb/mixer_scarlett2.c as read 2026-12-23 (10,203 lines): packet, send and receive at lines 2776 to 3002; init at lines 9080 to 9138; line numbers will drift. Signature: see below).
 - Observed on the author's unit: the 24-byte read with request 0xA1, request 0, then a 20 ms wait, then command 0, then command 2 with an 84-byte reply. No setting changed. Sequence counters on the device do change; this is accepted.
 
-Signed by: ______ Date: ______
+Signed by: Jed (security agent) Date: 2026-12-23
 
 ### Start-up order
 
