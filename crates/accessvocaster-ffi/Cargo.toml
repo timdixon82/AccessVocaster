@@ -1,0 +1,27 @@
+[package]
+name = "accessvocaster-ffi"
+description = "The C interface to accessvocaster-core, linked into the Mac app as a static library. The only crate that may use unsafe code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Not [lints] workspace = true: the workspace forbids unsafe code, and this
+# crate needs it at the boundary. It keeps deny(unsafe_op_in_unsafe_fn) and a
+# safety comment on every unsafe block (see src/lib.rs). scripts/check-rust-rules.sh
+# fails if unsafe code appears in any other crate.
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[features]
+# Only so the release check can be proven to catch it: never on in a release.
+test-launcher = ["accessvocaster-core/test-launcher"]
+
+# The core only. No USB, no audio, no network.
+[dependencies]
+accessvocaster-core = { path = "../accessvocaster-core", version = "0.1.0" }
+
+[lints.rust]
+missing_docs = "warn"

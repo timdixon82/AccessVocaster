@@ -201,10 +201,3 @@ jobs:
           python3 -m compileall -q \
             -x '(^\./\.git/|^\./node_modules/|^\./\.claude/)' \
             .
-
-      - name: Run unit tests (python-tool)
-        # Runs the standard-library unittest suite in tests/. The tests add
-        # src/ to the import path themselves. Skipped when there is no
-        # tests directory.
-        if: steps.archetype.outputs.is_python_tool == 'true' && hashFiles('tests/**/*.py') != ''
-        run: python3 -m unittest discover -s tests -v

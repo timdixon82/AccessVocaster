@@ -14,3 +14,8 @@ workspace = true
 # fails if any other dependency appears.
 [dependencies]
 vocaster-protocol = { path = "../vocaster-protocol", version = "0.1.0" }
+
+[features]
+# A launcher that starts a program named by the test. Never on in a release
+# build; scripts/check-app-release.sh checks the built app for it.
+test-launcher = []

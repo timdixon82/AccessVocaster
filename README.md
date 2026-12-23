@@ -29,7 +29,7 @@ On untested firmware the app reads only the fields confirmed on hardware: Host m
 - Bluetooth power is not proof that a phone is connected.
 - No test has yet been run with VoiceOver or JAWS speech together with this app.
 - If you play announcements through the Vocaster itself, they can reach a call or recording. Choose a separate output, such as headphones on your computer.
-- The current Mac build needs libusb and the Xcode command-line tools to build, and uses the system Python at /usr/bin/python3. A relocatable build is planned.
+- The current Mac build needs libusb and the Xcode command-line tools to build. It runs on the Rust core and the Rust reader, with no Python. A relocatable build with a pinned libusb is planned.
 - Pending: a packaged install. Today the app must be built from source. A ready-made macOS package, so that you do not need to build it, is planned (step 6 of the build plan). This text will be reworded when that lands.
 - The app is ad-hoc signed only. It is not notarised.
 
@@ -41,10 +41,6 @@ No data leaves your computer. The app has no network code. It stores your settin
 
 You need macOS, the Xcode command-line tools and libusb (for example from Homebrew).
 
-Run the platform-neutral Python tests (the prototype; being replaced by the Rust core):
-
-    python3 -m unittest discover -s tests -v
-
 The Rust crates are `vocaster-protocol` (packet encode, reply checks, capability table, snapshot parser) and `accessvocaster-core` (state model, announcement policy, reminders, settings). They need the Rust toolchain named in `rust-toolchain.toml`; rustup installs it on first use. Run these from the repository root:
 
     cargo test --locked --all-targets
@@ -55,25 +51,21 @@ The Rust crates are `vocaster-protocol` (packet encode, reply checks, capability
 
 The `fuzz/` folder holds cargo-fuzz targets outside the main build. To build them, run `cargo build --manifest-path fuzz/Cargo.toml --bins`.
 
-Build only the device reader:
+Build the device reader, the Mac menu-bar app and run the Swift tests. The app links the Rust core as a static library through the C interface in `crates/accessvocaster-ffi/include/accessvocaster.h`, and starts the reader from `Contents/Helpers` inside its own bundle:
 
-    mkdir -p build
-    clang -O2 -Wall -Wextra -Werror $(pkg-config --cflags libusb-1.0) src/vocaster_usb.c $(pkg-config --libs libusb-1.0) -o build/vocaster-usb
-    ./build/vocaster-usb --watch
+    sh macos/build.sh
+    sh macos/build.sh test
+    bash scripts/check-app-release.sh build/AccessVocaster.app/Contents/MacOS/VocasterFeedback target/release/libaccessvocaster_ffi.a
 
-The reader prints one JSON line per change. Stop it with Control-C. If it reports the control interface is busy, close Vocaster Hub.
+The reader prints one JSON line per change. For a hardware check, use `scripts/hardware-test.sh`. If the reader reports the control interface is busy, close Vocaster Hub.
 
-Build the Mac menu-bar app, which also generates its tones on your machine:
+This step plays no sound yet. Announcements appear as text in the menu. Sound comes with the audio step.
 
-    ./macos/build.sh
-
-The default build contains no speech files. The app then speaks at run time with your own Mac's system voice. To cache speech inside the app for your own use only, run `./macos/build.sh --with-local-speech`. Never share an app built that way.
-
-On first launch the app is silent until you choose an announcement output from its menu. No login item is installed.
+The app is silent and installs no login item.
 
 ## Release gates
 
-- A release build must not contain Apple-generated speech. Build releases with `./macos/build.sh` and no flags, and check that the app has no `speech` folder in its Resources.
+- A release build must not contain Apple-generated speech. Build releases with `sh macos/build.sh`, and check that the app has no `speech` folder in its Resources.
 
 ## More documents
 

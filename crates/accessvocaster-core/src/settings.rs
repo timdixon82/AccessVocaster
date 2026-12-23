@@ -15,6 +15,8 @@ pub const REMINDER_DEFAULT_SECONDS: u32 = 30;
 pub const SCHEMA_VERSION: u32 = 1;
 /// Settings text longer than this is refused.
 const MAX_JSON_LEN: usize = 4096;
+/// Most notified firmware identities stored.
+pub const MAX_NOTIFIED: usize = 32;
 
 /// User settings.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +40,10 @@ pub struct Settings {
     pub announce_autogain: bool,
     /// Announce Bluetooth power and volume changes.
     pub announce_bluetooth: bool,
+    /// Untested firmware identities whose notice was already spoken. Stored
+    /// as one comma separated text. Only identities of letters, digits,
+    /// dots, dashes and underscores are kept, so the text needs no escapes.
+    pub notified_firmware: Vec<String>,
 }
 
 impl Default for Settings {
@@ -52,6 +58,7 @@ impl Default for Settings {
             announce_phantom: true,
             announce_autogain: true,
             announce_bluetooth: true,
+            notified_firmware: Vec::new(),
         }
     }
 }
@@ -85,6 +92,20 @@ impl std::error::Error for SettingsError {}
 enum Value {
     Bool(bool),
     Number(u64),
+    Text(String),
+}
+
+/// The one key that holds text.
+const TEXT_KEY: &str = "notified_firmware";
+
+/// True when an identity can be stored without escapes.
+#[must_use]
+pub fn storable_firmware(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 32
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
 }
 
 impl Settings {
@@ -92,7 +113,7 @@ impl Settings {
     #[must_use]
     pub fn to_json(&self) -> String {
         format!(
-            "{{\"version\":{SCHEMA_VERSION},\"speech\":{},\"tones\":{},\"reminder_host\":{},\"reminder_guest\":{},\"reminder_seconds\":{},\"announce_gain\":{},\"announce_enhance\":{},\"announce_phantom\":{},\"announce_autogain\":{},\"announce_bluetooth\":{}}}",
+            "{{\"version\":{SCHEMA_VERSION},\"speech\":{},\"tones\":{},\"reminder_host\":{},\"reminder_guest\":{},\"reminder_seconds\":{},\"announce_gain\":{},\"announce_enhance\":{},\"announce_phantom\":{},\"announce_autogain\":{},\"announce_bluetooth\":{},\"notified_firmware\":\"{}\"}}",
             self.speech,
             self.tones,
             self.reminder[0],
@@ -102,7 +123,13 @@ impl Settings {
             self.announce_enhance,
             self.announce_phantom,
             self.announce_autogain,
-            self.announce_bluetooth
+            self.announce_bluetooth,
+            self.notified_firmware
+                .iter()
+                .filter(|id| storable_firmware(id))
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(",")
         )
     }
 
@@ -117,7 +144,7 @@ impl Settings {
         for (key, value) in parse_flat_object(text)? {
             let flag = |v: &Value, key: &str| match v {
                 Value::Bool(b) => Ok(*b),
-                Value::Number(_) => Err(SettingsError::WrongType(key.to_owned())),
+                Value::Number(_) | Value::Text(_) => Err(SettingsError::WrongType(key.to_owned())),
             };
             match key.as_str() {
                 "version" => match value {
@@ -140,7 +167,25 @@ impl Settings {
                             .filter(|s| (REMINDER_MIN_SECONDS..=REMINDER_MAX_SECONDS).contains(s))
                             .ok_or(SettingsError::OutOfRange(key))?;
                     }
-                    Value::Bool(_) => return Err(SettingsError::WrongType(key)),
+                    _ => return Err(SettingsError::WrongType(key)),
+                },
+                TEXT_KEY => match value {
+                    Value::Text(t) => {
+                        let mut ids: Vec<String> = Vec::new();
+                        for id in t.split(',').filter(|i| !i.is_empty()) {
+                            if !storable_firmware(id) {
+                                return Err(SettingsError::WrongType(key));
+                            }
+                            if !ids.iter().any(|i| i == id) {
+                                ids.push(id.to_owned());
+                            }
+                        }
+                        if ids.len() > MAX_NOTIFIED {
+                            return Err(SettingsError::OutOfRange(key));
+                        }
+                        out.notified_firmware = ids;
+                    }
+                    _ => return Err(SettingsError::WrongType(key)),
                 },
                 _ => {}
             }
@@ -189,6 +234,23 @@ fn parse_flat_object(text: &str) -> Result<Vec<(String, Value)>, SettingsError> 
             return Err(SettingsError::Syntax);
         }
         skip_ws(&mut chars);
+        if key == TEXT_KEY && chars.next_if_eq(&'"').is_some() {
+            let mut text = String::new();
+            loop {
+                match chars.next() {
+                    Some('"') => break,
+                    Some(c) if c != '\\' && !c.is_control() => text.push(c),
+                    _ => return Err(SettingsError::Syntax),
+                }
+            }
+            out.push((key, Value::Text(text)));
+            skip_ws(&mut chars);
+            match chars.next() {
+                Some(',') => continue,
+                Some('}') if chars.next().is_none() => return Ok(out),
+                _ => return Err(SettingsError::Syntax),
+            }
+        }
         let mut word = String::new();
         while let Some(c) = chars.next_if(char::is_ascii_alphanumeric) {
             word.push(c);
@@ -263,6 +325,35 @@ mod tests {
             assert_eq!(d.with_json(bad), Err(SettingsError::Syntax), "{bad}");
         }
         assert_eq!(d.with_json(&" ".repeat(5000)), Err(SettingsError::Syntax));
+    }
+
+    #[test]
+    fn notified_firmware_round_trips_and_rejects_bad_text() {
+        let s = Settings {
+            notified_firmware: vec!["1770".into(), "1771".into()],
+            ..Settings::default()
+        };
+        assert!(s.to_json().contains("\"notified_firmware\":\"1770,1771\""));
+        assert_eq!(Settings::default().with_json(&s.to_json()), Ok(s));
+        let d = Settings::default();
+        assert_eq!(
+            d.with_json("{\"notified_firmware\":\"a b\"}"),
+            Err(SettingsError::WrongType("notified_firmware".into()))
+        );
+        assert_eq!(
+            d.with_json("{\"notified_firmware\":5}"),
+            Err(SettingsError::WrongType("notified_firmware".into()))
+        );
+        assert_eq!(
+            d.with_json("{\"other\":\"x\"}"),
+            Err(SettingsError::Syntax),
+            "text is allowed for one key only"
+        );
+        let many = (0..33).map(|n| n.to_string()).collect::<Vec<_>>().join(",");
+        assert_eq!(
+            d.with_json(&format!("{{\"notified_firmware\":\"{many}\"}}")),
+            Err(SettingsError::OutOfRange("notified_firmware".into()))
+        );
     }
 
     #[test]

@@ -38,6 +38,20 @@ mk "$work/nounsafe"
 printf 'pub fn f() {}\n' > "$work/nounsafe/crates/demo/src/lib.rs"
 expect 1 "a missing forbid(unsafe_code) fails" "$work/nounsafe"
 
+mk "$work/unsafe_elsewhere"
+printf '#![forbid(unsafe_code)]\nfn f() { unsafe { } }\n' > "$work/unsafe_elsewhere/crates/demo/src/lib.rs"
+expect 1 "unsafe outside accessvocaster-ffi fails" "$work/unsafe_elsewhere"
+
+mk "$work/ffi_ok"
+mkdir -p "$work/ffi_ok/crates/accessvocaster-ffi/src"
+printf '#![deny(unsafe_op_in_unsafe_fn)]\nfn f() { unsafe { } }\n' > "$work/ffi_ok/crates/accessvocaster-ffi/src/lib.rs"
+expect 0 "unsafe inside accessvocaster-ffi passes" "$work/ffi_ok"
+
+mk "$work/ffi_lax"
+mkdir -p "$work/ffi_lax/crates/accessvocaster-ffi/src"
+printf 'fn f() { unsafe { } }\n' > "$work/ffi_lax/crates/accessvocaster-ffi/src/lib.rs"
+expect 1 "accessvocaster-ffi without deny(unsafe_op_in_unsafe_fn) fails" "$work/ffi_lax"
+
 if [ "$(id -u)" -ne 0 ]; then
   mk "$work/unreadable"
   printf 'hello\n' > "$work/unreadable/crates/demo/src/secret.rs"

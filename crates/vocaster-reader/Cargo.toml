@@ -30,4 +30,4 @@ vocaster-transport = { path = "../vocaster-transport", version = "0.1.0" }
 [dev-dependencies]
 vocaster-transport = { path = "../vocaster-transport", version = "0.1.0", features = ["sim"] }
 vocaster-reader = { path = ".", features = ["sim"] }
-accessvocaster-core = { path = "../accessvocaster-core", version = "0.1.0" }
+accessvocaster-core = { path = "../accessvocaster-core", version = "0.1.0", features = ["test-launcher"] }

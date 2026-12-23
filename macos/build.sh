@@ -1,18 +1,35 @@
 #!/bin/sh
+# Builds the Mac app for local use: the Rust core as a static library linked
+# into the app, and the reader helper inside the bundle. No Python, no
+# Homebrew path in this script. The reader links the system libusb through
+# pkg-config; a relocatable, pinned libusb comes with the packaging step.
+#   sh macos/build.sh          build the app into build/AccessVocaster.app
+#   sh macos/build.sh test     build and run the Swift tests
 set -eu
 cd "$(dirname "$0")/.."
-app="build/Vocaster Feedback.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-clang -O2 -Wall -Wextra -Werror $(pkg-config --cflags libusb-1.0) src/vocaster_usb.c $(pkg-config --libs libusb-1.0) -o build/vocaster-usb
-cp macos/Info.plist "$app/Contents/Info.plist"
-cp build/vocaster-usb src/backend.py src/feedback.py "$app/Contents/Resources/"
-python3 macos/create_cues.py "$app/Contents/Resources"
-# Apple-generated speech must never ship. Cache it only on request, for your own use.
-if [ "${1:-}" = "--with-local-speech" ]; then
-  python3 macos/create_speech.py build/speech
-  mkdir -p "$app/Contents/Resources/speech"
-  cp build/speech/*.aiff "$app/Contents/Resources/speech/"
+cargo build --locked --release -p accessvocaster-ffi
+lib=target/release
+header=crates/accessvocaster-ffi/include/accessvocaster.h
+frameworks="-framework AppKit -framework Foundation"
+mkdir -p build
+
+if [ "${1:-}" = "test" ]; then
+  # Everything except main.swift, plus the test runner.
+  sources=$(ls macos/Sources/*.swift | grep -v '/main.swift$')
+  swiftc -swift-version 5 -O -import-objc-header "$header" $sources macos/Tests/main.swift \
+    -L "$lib" -laccessvocaster_ffi $frameworks -o build/swift-tests
+  exec build/swift-tests
 fi
-swiftc -swift-version 5 -O src/MacApp.swift -framework AppKit -framework CoreAudio -o "$app/Contents/MacOS/VocasterFeedback"
+
+app="build/AccessVocaster.app"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers"
+cargo build --locked --release -p vocaster-reader --features rusb
+cp target/release/accessvocaster-reader "$app/Contents/Helpers/"
+cp macos/Info.plist "$app/Contents/Info.plist"
+swiftc -swift-version 5 -O -import-objc-header "$header" macos/Sources/*.swift \
+  -L "$lib" -laccessvocaster_ffi $frameworks -o "$app/Contents/MacOS/VocasterFeedback"
+# Inside out: the helper first, then the app. Never --deep.
+codesign --force --sign - "$app/Contents/Helpers/accessvocaster-reader"
 codesign --force --sign - "$app"
 echo "$app"

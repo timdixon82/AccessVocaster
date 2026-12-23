@@ -6,6 +6,8 @@
 #     names from that driver, or its Linux file names such as mixer_scarlett2,
 #   - a crate other than accessvocaster-ffi lacks #![forbid(unsafe_code)] in
 #     its src/lib.rs or src/main.rs,
+#   - the word unsafe appears in code outside crates/accessvocaster-ffi, or
+#     accessvocaster-ffi lacks #![deny(unsafe_op_in_unsafe_fn)],
 #   - accessvocaster-core depends on anything beyond vocaster-protocol (no
 #     audio, no USB),
 #   - the reader dependency tree holds a network crate, or the reader does
@@ -59,6 +61,34 @@ for dir in crates/*/; do
     status=1
   fi
 done
+
+# The word unsafe (whole word, so unsafe_code does not count) may appear only
+# in accessvocaster-ffi, in code. Lines that start with a comment are skipped.
+if [ -d crates ]; then
+  hits=$(grep -rnwI --include='*.rs' --exclude-dir=target unsafe crates fuzz 2>/dev/null)
+  rc=$?
+  case "$rc" in
+    0|1)
+      hits=$(printf '%s\n' "$hits" | grep -v -e '^crates/accessvocaster-ffi/' -e '^[^:]*:[0-9]*:[[:space:]]*//' -e '^$')
+      if [ -n "$hits" ]; then
+        echo "FAIL: unsafe appears outside accessvocaster-ffi:"
+        echo "$hits"
+        status=1
+      else
+        echo "PASS: unsafe appears only in accessvocaster-ffi."
+      fi
+      ;;
+    *) echo "FAIL: the unsafe search failed (grep exit $rc)."; status=1 ;;
+  esac
+  if [ -f crates/accessvocaster-ffi/src/lib.rs ]; then
+    if grep -q '^#!\[deny(unsafe_op_in_unsafe_fn)\]' crates/accessvocaster-ffi/src/lib.rs; then
+      echo "PASS: accessvocaster-ffi denies unsafe_op_in_unsafe_fn."
+    else
+      echo "FAIL: accessvocaster-ffi lacks #![deny(unsafe_op_in_unsafe_fn)]."
+      status=1
+    fi
+  fi
+fi
 
 # Direct and indirect crate names of a package, one per line, or a failure.
 tree_names() {

@@ -18,7 +18,7 @@ Patterns we adopt:
 
 1. Device backend: one native USB control reader (currently C + libusb on Mac; Windows driver transport to validate). Vendor control interface only; no access to raw audio streams needed for basic state.
 2. Hardware state schema: structured snapshots, known/unknown/disconnected, device and firmware identity. Capability manifest records map names and test evidence. Future on-device map parsing allows supporting firmware variants without hardcoding unverified offsets.
-3. Event model: shared across platforms. Detect mute, processing, gain, power and other state changes and route to feedback. `src/feedback.py` is already tested with simulated transitions; no audio is played by tests.
+3. Event model: shared across platforms. Detect mute, processing, gain, power and other state changes and route to feedback. The Rust core (`crates/accessvocaster-core`) is tested with simulated transitions; no audio is played by tests.
 4. Speech/cue service: one non-blocking audio queue with priority for mute. Separate platform output selection and speech rendering. Prefer output separate from Vocaster's call/recording mixes; provide explicit warning if the user selects Vocaster.
 5. UI: accessible desktop app, native or wxPython after verifying actual VoiceOver behavior; grouped sections Inputs, Monitoring, Bluetooth, Mix and Announcements. Status menu and global read-status/announcements hotkeys.
 6. Packaging: standalone Mac app and Windows installer, no requirement for users to install Python or development tools. Windows hardware testing is required; avoid replacing audio drivers.

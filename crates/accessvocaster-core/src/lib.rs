@@ -9,6 +9,8 @@
 mod api;
 mod clock;
 mod events;
+#[cfg(unix)]
+mod launcher;
 mod notice;
 mod policy;
 mod reader_line;
@@ -17,9 +19,13 @@ mod settings;
 mod state;
 mod supervisor;
 
-pub use api::{Core, FaultCode, OutputState, ReaderMessage};
+pub use api::{Core, FaultCode, OutputState, ReaderMessage, StatusView};
 pub use clock::{Clock, ManualClock};
 pub use events::{Event, diff};
+#[cfg(all(unix, feature = "test-launcher"))]
+pub use launcher::test_launcher::{MARKER as TEST_LAUNCHER_MARKER, TestLauncher};
+#[cfg(unix)]
+pub use launcher::{BundleLauncher, reader_path_for};
 pub use policy::{Announcement, Priority, SupersedeGroup, ToneId};
 pub use reader_line::{FIELD_KEYS, LineError, MAX_LINE_LEN, PROTOCOL_VERSION, parse_reader_line};
 pub use settings::{
@@ -31,3 +37,4 @@ pub use supervisor::{
     LaunchError, MAX_BAD_LINES_IN_A_ROW, ProcessEvent, RESTART_BACKOFF_MS, ReaderLauncher,
     ReaderProcess, ReaderSupervisor, WATCHDOG_MS as SUPERVISOR_WATCHDOG_MS,
 };
+pub use vocaster_protocol::Mic;

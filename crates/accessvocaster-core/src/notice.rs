@@ -40,7 +40,9 @@ impl Notices {
 
     /// The front end reports an announcement finished. Marks the notice
     /// seen when it was the notice.
-    pub fn done(&mut self, announcement: u64) {
+    /// Returns true when it was the notice, so the front end must store the
+    /// new list.
+    pub fn done(&mut self, announcement: u64) -> bool {
         if self
             .in_flight
             .as_ref()
@@ -51,7 +53,24 @@ impl Notices {
                 self.seen.remove(0);
             }
             self.seen.push(id);
+            return true;
         }
+        false
+    }
+
+    /// The identities already announced, as stored text.
+    #[must_use]
+    pub fn seen_ids(&self) -> Vec<String> {
+        self.seen.iter().map(|i| i.as_str().to_owned()).collect()
+    }
+
+    /// Replace the announced list with stored text. Bad entries are skipped.
+    pub fn load(&mut self, ids: &[String]) {
+        self.seen = ids
+            .iter()
+            .filter_map(|i| FirmwareId::parse(i.as_bytes()).ok())
+            .take(MAX_SEEN)
+            .collect();
     }
 
     /// The announcement id of the notice that is queued or playing.
@@ -68,6 +87,12 @@ impl Notices {
     /// Forget the current firmware (device gone).
     pub fn clear_current(&mut self) {
         self.current = None;
+    }
+
+    /// The untested firmware now in use, as text.
+    #[must_use]
+    pub fn current_text(&self) -> Option<String> {
+        self.current.as_ref().map(|i| i.as_str().to_owned())
     }
 
     /// The notice text for the firmware now in use, for the status text.
@@ -98,7 +123,8 @@ mod tests {
         assert_eq!(n.due(), Some(&id("1770")));
         n.queued(1, id("1770"));
         assert_eq!(n.due(), None, "already queued");
-        n.done(1);
+        assert!(n.done(1));
+        assert_eq!(n.seen_ids(), vec!["1770".to_owned()]);
         assert_eq!(n.due(), None, "spoken");
         n.observe(&id("1771"));
         assert!(n.due().is_some());
@@ -115,11 +141,21 @@ mod tests {
         n.dropped();
         assert_eq!(n.due(), Some(&id("1770")));
         n.queued(2, id("1770"));
-        n.done(1);
+        assert!(!n.done(1));
         assert_eq!(n.due(), None, "a different announcement id changes nothing");
         n.done(2);
         n.observe(&id("1770"));
         assert_eq!(n.due(), None);
+    }
+
+    #[test]
+    fn load_restores_seen_so_a_restart_is_quiet_for_the_same_firmware() {
+        let mut n = Notices::default();
+        n.load(&["1770".to_owned(), String::new()]);
+        n.observe(&id("1770"));
+        assert_eq!(n.due(), None);
+        n.observe(&id("1771"));
+        assert!(n.due().is_some(), "a different firmware is announced");
     }
 
     #[test]
