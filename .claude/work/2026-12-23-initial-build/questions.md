@@ -15,3 +15,7 @@ Q14 Brand: A native unbranded UI (recommended), B supply a brand file.
 Q15 Repeating muted reminder tone 220 ms (mute/unmute cues stay under 200 ms): A yes (recommended), B cap at 200 ms.
 Q16 Spoken word for unmuted state: A "live" (recommended, not misheard), B "unmuted".
 Q17 Default hotkeys Control+Shift+Command+S (Mac), Ctrl+Alt+Shift+S (Windows): A accept (recommended), B you supply your JAWS-safe choice.
+
+Q18 Exclude Bluetooth outputs from the 100 ms target, and measure gain from the end of its 180 ms settle: A yes to both (recommended), B no.
+Q19 Minimum macOS 13: A yes (recommended), B other.
+Q20 Tone and speech start together for mute and unmute: A together (recommended), B tone first.
