@@ -39,3 +39,5 @@ PR 4 merged (squash) with Tim approval. Carol notes to fold into step 2: README 
 - [2026-12-23 16:33:59] subagent completed
 - [2026-12-23 16:34:18] subagent completed
 PR 5 ready for merge approval. Debt for step 3: rust job timeout-minutes; grep errors in check-rust-rules.sh read as PASS; core derives tested flag itself; notice marked seen only after spoken; persist notice at step 4; scheduled long fuzz; release-please version (0.1.0 vs app 0.2) needs Tim decision.
+- [2026-12-23 16:34:52] subagent completed
+- [2026-12-23 16:37:56] subagent completed
