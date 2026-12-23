@@ -178,7 +178,7 @@ fn unknown_mute_while_connected_says_state_unknown() {
 #[test]
 fn untested_notice_once_per_firmware_and_again_for_a_different_one() {
     let mut r = Rig::new();
-    r.send_fw("1770", false, snap([false, false], [20, 20]));
+    r.send_fw("1770", snap([false, false], [20, 20]));
     let a = r.drain();
     let notices: Vec<_> = a.iter().filter(|a| a.untested_notice).collect();
     assert_eq!(notices.len(), 1);
@@ -186,10 +186,10 @@ fn untested_notice_once_per_firmware_and_again_for_a_different_one() {
     assert!(r.core.status_text().contains("Untested firmware 1770"));
 
     r.at(1_000);
-    r.send_fw("1770", false, snap([true, false], [20, 20]));
+    r.send_fw("1770", snap([true, false], [20, 20]));
     assert!(r.drain().iter().all(|a| !a.untested_notice));
 
-    r.send_fw("1771", false, snap([true, false], [20, 20]));
+    r.send_fw("1771", snap([true, false], [20, 20]));
     let second: Vec<_> = r
         .drain()
         .into_iter()
@@ -199,7 +199,7 @@ fn untested_notice_once_per_firmware_and_again_for_a_different_one() {
     assert!(second[0].text.contains("1771"));
 
     // A tested firmware gives no notice and no status line.
-    r.send_fw("1769", true, snap([true, false], [20, 20]));
+    r.send_fw("1769", snap([true, false], [20, 20]));
     assert!(r.drain().iter().all(|a| !a.untested_notice));
     assert!(!r.core.status_text().contains("Untested"));
 }
@@ -296,4 +296,93 @@ fn status_text_matches_design_wording() {
         r.core.status_text(),
         "Vocaster connected. Host muted, gain 24 decibels. Guest live, gain 18 decibels. Host selected."
     );
+}
+
+#[test]
+fn untested_notice_stays_pending_until_it_is_spoken() {
+    // Asleep at first sight: nothing is queued and nothing is marked seen.
+    let mut r = Rig::new();
+    r.core.on_sleep();
+    r.send_fw("1770", snap([false, false], [20, 20]));
+    assert!(r.drain().is_empty());
+    r.core.on_wake();
+    r.clock.set(1_000);
+    r.core.tick();
+    let first = r.drain();
+    assert_eq!(first.iter().filter(|a| a.untested_notice).count(), 1);
+    // Spoken and reported done: not repeated.
+    r.send_fw("1770", snap([true, false], [20, 20]));
+    r.clock.set(2_000);
+    r.core.tick();
+    assert!(r.drain().iter().all(|a| !a.untested_notice));
+}
+
+#[test]
+fn untested_notice_lost_before_it_is_spoken_is_queued_again() {
+    // Queued, then output is lost before the front end speaks it.
+    let mut r = Rig::new();
+    r.send_fw("1770", snap([false, false], [20, 20]));
+    let queued = take_notice(&mut r);
+    assert!(queued.untested_notice);
+    r.core.on_output_state(OutputState::Lost);
+    r.core.on_output_state(OutputState::Available);
+    r.clock.set(1_000);
+    r.core.tick();
+    let again = r.drain();
+    assert_eq!(again.iter().filter(|a| a.untested_notice).count(), 1);
+}
+
+#[test]
+fn a_notice_is_not_seen_while_it_is_still_playing() {
+    let mut r = Rig::new();
+    r.send_fw("1770", snap([false, false], [20, 20]));
+    let playing = take_notice(&mut r);
+    assert!(playing.untested_notice);
+    // Not reported done yet: a new snapshot must not queue a second copy.
+    r.send_fw("1770", snap([true, false], [20, 20]));
+    r.core.announcement_done(playing.id);
+    assert!(r.drain().iter().all(|a| !a.untested_notice));
+}
+
+#[test]
+fn hub_conflict_is_spoken_once_then_at_most_every_five_minutes() {
+    let mut r = Rig::new();
+    r.fault(FaultCode::Busy);
+    assert_eq!(r.drain().len(), 1);
+    r.at(1_000);
+    r.fault(FaultCode::NotFound);
+    r.fault(FaultCode::Busy);
+    assert!(r.drain().is_empty(), "inside five minutes");
+    r.at(301_000);
+    r.fault(FaultCode::NotFound);
+    r.fault(FaultCode::Busy);
+    assert_eq!(r.drain().len(), 1);
+}
+
+#[test]
+fn reader_restart_is_announced_once() {
+    let mut r = Rig::new();
+    connected(&mut r);
+    r.core.on_reader_restarted();
+    assert_eq!(
+        r.drain().len(),
+        3,
+        "two unknown states and reader restarted"
+    );
+    r.at(2_000);
+    r.send(snap([false, false], [20, 20]));
+    r.drain();
+    r.at(10_000);
+    assert!(r.drain().iter().all(|a| !a.text.contains("restarted")));
+}
+
+/// Finish other announcements and hold the notice as "playing".
+fn take_notice(r: &mut Rig) -> accessvocaster_core::Announcement {
+    while let Some(a) = r.core.next_announcement() {
+        if a.untested_notice {
+            return a;
+        }
+        r.core.announcement_done(a.id);
+    }
+    panic!("no notice was queued");
 }

@@ -2,7 +2,7 @@
 
 This is a technical page for developers and uses terms such as little-endian, bcdDevice and USB without explanation.
 
-Date written: 2026-12-23. Status: signed by Jed on 2026-12-23.
+Date written: 2026-12-23. Status: re-signed by Jed (security agent) on 2026-12-23, after the changes to transfer values and the bad-reply rule.
 
 This page lists the device facts that AccessVocaster uses. It holds numbers, layouts and rules only. It holds no vendor descriptor, no vendor register map and no code from any other project. Code is written from this page, with no other driver source open.
 
@@ -40,9 +40,10 @@ Every message has a 16-byte header, then an optional payload. All numbers are li
 | Send a command | Control transfer, request type 0x21, request 2, header plus payload | Both |
 | Wait for the answer | Interrupt-in notification; bit 0 of its first four bytes means the reply is ready | Both |
 | Read the reply | Control transfer, request type 0xA1, request 3, header plus reply payload | Both |
-| Time limits | Control transfer 1000 ms. Wait up to ten notification polls of 150 ms. | Project choice |
+| Transfer values | wValue is 0 and wIndex is the control interface number (3) on every transfer, including the start-up read. Linux driver: mixer_scarlett2.c as read 2026-12-23, send at lines 2846 to 2853, receive at lines 2855 to 2862, reply read uses request 3 at lines 2925 to 2927, start-up read at lines 9092 to 9095, interface found at lines 9022 to 9035. Line numbers will drift. | Linux |
+| Time limits | No transfer or wait longer than 1000 ms. One exchange (send, wait, receive) takes at most 1000 ms: 250 ms for each transfer and up to five notification polls of 100 ms. | Project choice |
 
-Reply checks, all required: command matches; sequence matches (a sent sequence of 1 may come back as 0); payload size equals the size asked for; error field is zero. Any failure drops the connection.
+Reply checks, all required: command matches; sequence matches (a sent sequence of 1 may come back as 0); payload size equals the size asked for; error field is zero. A bad reply is dropped and its field is marked unknown. After three consecutive failures on one register, that register is no longer read. The connection is dropped only on a transfer error or a bad session start.
 
 ## Commands
 
@@ -62,7 +63,7 @@ Proposed classification: commands 0 and 2 initialise the session and do not sele
 - The Linux driver sends the same pair at every probe (Linux driver, init and packet code; reference: sound/usb/mixer_scarlett2.c as read 2026-12-23 (10,203 lines): packet, send and receive at lines 2776 to 3002; init at lines 9080 to 9138; line numbers will drift. Signature: see below).
 - Observed on the author's unit: the 24-byte read with request 0xA1, request 0, then a 20 ms wait, then command 0, then command 2 with an 84-byte reply. No setting changed. Sequence counters on the device do change; this is accepted.
 
-Signed by: Jed (security agent) Date: 2026-12-23
+Signed by: Jed (security agent) Date: 2026-12-23 (re-signed after PR 6 fixes at commit 4f1d3ac)
 
 ### Start-up order
 

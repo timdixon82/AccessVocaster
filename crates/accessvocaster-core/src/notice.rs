@@ -6,27 +6,63 @@ use vocaster_protocol::FirmwareId;
 /// safety bound, not a limit anyone should reach.
 const MAX_SEEN: usize = 32;
 
-/// Which untested firmware identities have already been announced. Holds
-/// bounded identity text only.
+/// Which untested firmware identities have been announced. Holds bounded
+/// identity text only.
+///
+/// A notice counts as seen only after the front end reports it spoken. A
+/// notice that was queued but lost (sleep, output loss) stays pending.
 #[derive(Debug, Default)]
 pub struct Notices {
     seen: Vec<FirmwareId>,
     current: Option<FirmwareId>,
+    /// The announcement id of a notice that is queued or playing.
+    in_flight: Option<(u64, FirmwareId)>,
 }
 
 impl Notices {
-    /// Record the firmware now in use. Returns true when its notice is due:
-    /// untested and not announced before.
-    pub fn observe(&mut self, id: &FirmwareId, tested: bool) -> bool {
-        self.current = (!tested).then(|| id.clone());
-        if tested || self.seen.contains(id) {
-            return false;
+    /// Record the firmware now in use.
+    pub fn observe(&mut self, id: &FirmwareId) {
+        self.current = (!id.is_tested()).then(|| id.clone());
+    }
+
+    /// The firmware whose notice is due now: untested, not yet spoken and
+    /// not already queued.
+    #[must_use]
+    pub fn due(&self) -> Option<&FirmwareId> {
+        let id = self.current.as_ref()?;
+        (self.in_flight.is_none() && !self.seen.contains(id)).then_some(id)
+    }
+
+    /// The notice for `id` is queued as announcement `announcement`.
+    pub fn queued(&mut self, announcement: u64, id: FirmwareId) {
+        self.in_flight = Some((announcement, id));
+    }
+
+    /// The front end reports an announcement finished. Marks the notice
+    /// seen when it was the notice.
+    pub fn done(&mut self, announcement: u64) {
+        if self
+            .in_flight
+            .as_ref()
+            .is_some_and(|(a, _)| *a == announcement)
+            && let Some((_, id)) = self.in_flight.take()
+        {
+            if self.seen.len() >= MAX_SEEN {
+                self.seen.remove(0);
+            }
+            self.seen.push(id);
         }
-        if self.seen.len() >= MAX_SEEN {
-            self.seen.remove(0);
-        }
-        self.seen.push(id.clone());
-        true
+    }
+
+    /// The announcement id of the notice that is queued or playing.
+    #[must_use]
+    pub fn in_flight_id(&self) -> Option<u64> {
+        self.in_flight.as_ref().map(|(a, _)| *a)
+    }
+
+    /// The queue was emptied without speaking: the notice is pending again.
+    pub fn dropped(&mut self) {
+        self.in_flight = None;
     }
 
     /// Forget the current firmware (device gone).
@@ -56,14 +92,34 @@ mod tests {
     }
 
     #[test]
-    fn once_per_identity_and_again_for_a_different_one() {
+    fn seen_only_after_spoken_and_again_for_a_different_one() {
         let mut n = Notices::default();
-        assert!(n.observe(&id("1770"), false));
-        assert!(!n.observe(&id("1770"), false));
-        assert!(n.observe(&id("1771"), false));
-        assert!(!n.observe(&id("1770"), false));
-        assert!(!n.observe(&id("1769"), true));
+        n.observe(&id("1770"));
+        assert_eq!(n.due(), Some(&id("1770")));
+        n.queued(1, id("1770"));
+        assert_eq!(n.due(), None, "already queued");
+        n.done(1);
+        assert_eq!(n.due(), None, "spoken");
+        n.observe(&id("1771"));
+        assert!(n.due().is_some());
+        n.observe(&id("1769"));
+        assert_eq!(n.due(), None);
         assert_eq!(n.status_line(), None);
+    }
+
+    #[test]
+    fn a_dropped_notice_stays_pending() {
+        let mut n = Notices::default();
+        n.observe(&id("1770"));
+        n.queued(1, id("1770"));
+        n.dropped();
+        assert_eq!(n.due(), Some(&id("1770")));
+        n.queued(2, id("1770"));
+        n.done(1);
+        assert_eq!(n.due(), None, "a different announcement id changes nothing");
+        n.done(2);
+        n.observe(&id("1770"));
+        assert_eq!(n.due(), None);
     }
 
     #[test]

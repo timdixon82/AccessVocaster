@@ -1,4 +1,4 @@
 # Connect with Host muted. Heartbeats keep the reader alive.
-0 snapshot fw=1769 tested=1 mute=1,0 gain=58,27 enhance=0,0 auto=0,0 phantom=0,0 selection=host
+0 snapshot fw=1769 mute=1,0 gain=58,27 enhance=0,0 auto=0,0 phantom=0,0 selection=host
 1000 heartbeat
 2000 heartbeat

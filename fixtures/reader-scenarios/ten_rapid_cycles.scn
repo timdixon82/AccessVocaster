@@ -1,0 +1,23 @@
+# Ten rapid unplug and replug cycles. The reader must leave no leaked handle.
+0 plug
+1000 unplug
+1300 plug
+1600 unplug
+1900 plug
+2200 unplug
+2500 plug
+2800 unplug
+3100 plug
+3400 unplug
+3700 plug
+4000 unplug
+4300 plug
+4600 unplug
+4900 plug
+5200 unplug
+5500 plug
+5800 unplug
+6100 plug
+6400 unplug
+6700 plug
+8000 end

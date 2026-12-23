@@ -1,0 +1,44 @@
+# Longer fuzz runs, weekly and on demand. The pull request run in rust.yml is
+# 60 seconds per target; this one is 15 minutes per target.
+#
+# Security rules followed (security-review.md section 4): read-only token, no
+# event text in run: scripts, action pinned by full commit hash, no persisted
+# checkout credentials, no cache restore, a job timeout. A finding fails the
+# run; the crash file is not uploaded, so no artifact permission is needed.
+
+name: Fuzz (scheduled)
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Build fuzz targets
+        run: cargo build --locked --manifest-path fuzz/Cargo.toml --bins
+      - name: Fuzz reply_parser for 15 minutes
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpus-reply"
+          fuzz/target/debug/reply_parser -max_total_time=900 "$RUNNER_TEMP/corpus-reply"
+      - name: Fuzz capability_lookup for 15 minutes
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpus-cap"
+          fuzz/target/debug/capability_lookup -max_total_time=900 "$RUNNER_TEMP/corpus-cap"
+      - name: Fuzz reader_line for 15 minutes
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpus-line"
+          fuzz/target/debug/reader_line -max_total_time=900 "$RUNNER_TEMP/corpus-line" fixtures/reader-lines

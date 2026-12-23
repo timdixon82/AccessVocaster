@@ -15,6 +15,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 vocaster-protocol = { path = "../crates/vocaster-protocol" }
+accessvocaster-core = { path = "../crates/accessvocaster-core" }
 
 [[bin]]
 name = "reply_parser"
@@ -26,6 +27,13 @@ bench = false
 [[bin]]
 name = "capability_lookup"
 path = "fuzz_targets/capability_lookup.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reader_line"
+path = "fuzz_targets/reader_line.rs"
 test = false
 doc = false
 bench = false

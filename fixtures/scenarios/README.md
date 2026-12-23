@@ -8,7 +8,7 @@ USB, no audio, no real identifiers. One event per line:
 Kinds: `snapshot`, `fault code=<not_found|busy|untested|invalid_reply|transfer_error|timeout>`,
 `heartbeat`, `sleep`, `wake`, `output state=<lost|available>`.
 
-Snapshot values: `fw=<text>`, `tested=<1|0>`, `mute=<h>,<g>` with 1, 0 or x for
+Snapshot values: `fw=<text>`, `mute=<h>,<g>` with 1, 0 or x for
 unknown, `gain=<h>,<g>` with a number or x, `enhance`, `auto` and `phantom`
 like mute, and `selection=<host|guest|x>`. Unlisted fields are unknown.
 

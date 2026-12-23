@@ -28,12 +28,11 @@ fn numbers(v: &str) -> [Field<u8>; 2] {
     [one(it.next().unwrap_or("x")), one(it.next().unwrap_or("x"))]
 }
 
-fn parse_snapshot(args: &[(&str, &str)]) -> (String, bool, Snapshot) {
-    let (mut fw, mut tested, mut s) = (String::new(), false, Snapshot::UNKNOWN);
+fn parse_snapshot(args: &[(&str, &str)]) -> (String, Snapshot) {
+    let (mut fw, mut s) = (String::new(), Snapshot::UNKNOWN);
     for &(k, v) in args {
         match k {
             "fw" => fw = v.to_owned(),
-            "tested" => tested = v == "1",
             "mute" | "enhance" | "auto" | "phantom" => {
                 for (i, f) in flags(v).into_iter().enumerate() {
                     let m = &mut s.mics[i];
@@ -60,7 +59,7 @@ fn parse_snapshot(args: &[(&str, &str)]) -> (String, bool, Snapshot) {
             other => panic!("unknown snapshot key {other}"),
         }
     }
-    (fw, tested, s)
+    (fw, s)
 }
 
 fn replay(text: &str) -> String {
@@ -86,10 +85,9 @@ fn replay(text: &str) -> String {
         rig.clock.set(t);
         match kind {
             "snapshot" => {
-                let (fw, tested, snapshot) = parse_snapshot(&args);
+                let (fw, snapshot) = parse_snapshot(&args);
                 rig.core.on_reader_message(ReaderMessage::Snapshot {
                     firmware: FirmwareId::parse(fw.as_bytes()).unwrap(),
-                    tested,
                     snapshot,
                 });
             }

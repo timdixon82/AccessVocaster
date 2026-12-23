@@ -106,7 +106,7 @@ pub struct Queue {
 impl Queue {
     /// Add an announcement. Queued ones in the same group are replaced, so
     /// rapid toggles collapse to the final state. Mute is never dropped.
-    pub fn push(&mut self, mut a: Announcement) {
+    pub fn push(&mut self, mut a: Announcement) -> u64 {
         if a.group != SupersedeGroup::None {
             self.items.retain(|q| q.group != a.group);
         }
@@ -119,7 +119,9 @@ impl Queue {
         }
         self.next_id += 1;
         a.id = self.next_id;
+        let id = a.id;
         self.items.push(a);
+        id
     }
 
     /// The announcement to start now, if any. While something plays, only a
@@ -148,6 +150,12 @@ impl Queue {
     pub fn clear(&mut self) {
         self.items.clear();
         self.playing = None;
+    }
+
+    /// True while the announcement is waiting or playing.
+    #[must_use]
+    pub fn holds(&self, id: u64) -> bool {
+        self.playing.is_some_and(|(p, _)| p == id) || self.items.iter().any(|q| q.id == id)
     }
 
     /// True while anything plays or waits.

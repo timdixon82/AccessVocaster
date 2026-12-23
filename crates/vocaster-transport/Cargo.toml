@@ -1,0 +1,30 @@
+[package]
+name = "vocaster-transport"
+description = "The USB transport for the Vocaster reader: a small trait, the rule-enforcing session, a libusb transport and a simulated transport for tests."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The real transport. libusb is linked as a system dynamic library, never
+# vendored or static (architecture section 8). Off by default so builds
+# without libusb installed still work.
+rusb = ["dep:rusb"]
+# The simulated transport and scenario player. Never in the release bundle.
+sim = []
+
+[dependencies]
+vocaster-protocol = { path = "../vocaster-protocol", version = "0.1.0" }
+# default-features = false and no "vendored" feature, on purpose. The
+# scripts/check-rust-rules.sh check fails if "vendored" is ever turned on.
+rusb = { version = "0.9.4", default-features = false, optional = true }
+
+# The package's own tests need the simulated transport. A self dev-dependency
+# turns the feature on for test builds only, never for a normal build.
+[dev-dependencies]
+vocaster-transport = { path = ".", features = ["sim"] }

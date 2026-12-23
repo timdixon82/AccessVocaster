@@ -1,6 +1,6 @@
 # A garbage reply makes every field unknown. Recovery announces the state again.
-0 snapshot fw=1769 tested=1 mute=0,1 gain=20,20 selection=host
+0 snapshot fw=1769 mute=0,1 gain=20,20 selection=host
 1000 heartbeat
 2000 fault code=invalid_reply
 3000 heartbeat
-4000 snapshot fw=1769 tested=1 mute=0,1 gain=20,20 selection=host
+4000 snapshot fw=1769 mute=0,1 gain=20,20 selection=host

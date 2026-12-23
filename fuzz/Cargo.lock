@@ -3,9 +3,17 @@
 version = 4
 
 [[package]]
+name = "accessvocaster-core"
+version = "0.1.0"
+dependencies = [
+ "vocaster-protocol",
+]
+
+[[package]]
 name = "accessvocaster-fuzz"
 version = "0.0.0"
 dependencies = [
+ "accessvocaster-core",
  "libfuzzer-sys",
  "vocaster-protocol",
 ]

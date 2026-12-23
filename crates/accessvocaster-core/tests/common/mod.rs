@@ -43,13 +43,12 @@ impl Rig {
     }
 
     pub fn send(&mut self, snapshot: Snapshot) {
-        self.send_fw("1769", true, snapshot);
+        self.send_fw("1769", snapshot);
     }
 
-    pub fn send_fw(&mut self, firmware: &str, tested: bool, snapshot: Snapshot) {
+    pub fn send_fw(&mut self, firmware: &str, snapshot: Snapshot) {
         self.core.on_reader_message(ReaderMessage::Snapshot {
             firmware: FirmwareId::parse(firmware.as_bytes()).unwrap(),
-            tested,
             snapshot,
         });
     }

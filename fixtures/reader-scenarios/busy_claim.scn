@@ -1,0 +1,5 @@
+# Vocaster Hub holds the interface, then lets go.
+0 busy=1
+0 plug
+6000 busy=0
+12000 end
