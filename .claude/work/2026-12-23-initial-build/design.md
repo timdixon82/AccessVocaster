@@ -3,15 +3,36 @@
 Status: draft for Tim's review, Jacob and Sean. Tier 2. Date: 2026-12-23. Author: Simon.
 Mockup mode: D (no mockup). Everything is described in text.
 
+## Change list (revision 2)
+
+Applies screen-reader-sim.md findings 1 to 10 and Tim's answers Q14, Q15, Q16, Q20, Q23.
+
+1. Finding 1: menu bar labels shortened, state first (section 2).
+2. Finding 2: Output group focus order fixed and warning tied to the pop-up by an accessibility description (section 5).
+3. Finding 3 and Q16: spoken word "live" kept; real-voice test plan and fallback "unmuted" with a pause added (section 7).
+4. Finding 4: menu item renamed "Reminder while muted"; Settings keeps "Muted reminder" (sections 2 and 5).
+5. Finding 5: Host gain and Guest gain wrapped in a named group (section 5).
+6. Finding 6: duplicate "Launch at login" static text removed (section 5).
+7. Finding 7: shortcut recorder given a role and a value (section 5).
+8. Finding 8: "Host Enhance is on" wording (section 7).
+9. Finding 9: no change needed; welcome default stays "Choose output".
+10. Finding 10: tray tooltip is not relied on; the accessible name and menu status line carry the state; JAWS verification added (section 3).
+11. Q14: native and unbranded confirmed (design basis, section 12).
+12. Q15: reminder tone allowed up to 300 ms; mute and unmute stay under 200 ms (section 6.2).
+13. Q20: tone and speech start together, replacing "tone first" (design basis, principle 1, section 6).
+14. Q23: global hotkeys are set by the user and unset by default; default keys removed (section 4).
+
 ## Design basis and brand note
 
 `docs/brand.md` does not exist in this repository. Brand and visual choices below therefore cite `requirements.md` (the Accessibility, Mac section, and Part 2, Windows app) and the WCAG 2.2 AAA bar in `CLAUDE.md` (Compliance baseline). Where no source exists, the choice is marked "proposed" and listed under Open questions. The app has almost no custom visuals: it uses native system controls, which inherit system contrast, text size and motion settings (requirements.md, "Text scales with system text size", "honours system Increase Contrast and Reduce Motion").
 
-Latency: the cue target is under 100 ms (answers.md Q10, supersedes 300 ms in requirements.md). Design response: the tone is the guaranteed under-100 ms cue and starts first. Speech uses pre-rendered clips of the fixed phrases, generated on the user's machine at first run (requirements.md, Packaging, "Speech assets are generated on the user's Mac"). Jacob assesses whether speech can also meet 100 ms. Until he confirms, the design promises the tone, not the speech, at 100 ms.
+Latency: the cue target is under 100 ms (answers.md Q10, supersedes 300 ms in requirements.md). Design response (answers.md Q20): the tone and the speech start together, on the same trigger. Speech uses pre-rendered clips of the fixed phrases, generated on the user's machine at first run (requirements.md, Packaging, "Speech assets are generated on the user's Mac"). Jacob assesses whether speech can also meet 100 ms. Until he confirms, the design promises the tone, not the speech, at 100 ms.
+
+Brand (answers.md Q14): the app is native and unbranded, using system controls, fonts and colours.
 
 ## 1. Principles
 
-1. Sound first, words second. A short tone arrives immediately and the phrase follows (requirements.md M2: tone plays before or with speech).
+1. Sound and words together. The short tone and the phrase start at the same moment (answers.md Q20; requirements.md M2).
 2. Never claim what is not known. Disconnected means "unknown", never "unmuted" (R-0.4).
 3. Quiet by default and private by default. Nothing plays until an output is chosen (P2).
 4. Every state exists in text, tone and speech, so no channel is the only one (1.4.1, 1.3.3).
@@ -32,13 +53,14 @@ Icons are monochrome template images so macOS applies contrast and dark mode (1.
 
 ### Accessible label
 
-The icon's VoiceOver label changes with state and always starts with the app name (requirements.md: "Vocaster Feedback, Host muted"). Proposed set, most urgent first:
+The icon's VoiceOver label changes with state and always starts with the app name, then the state straight away (requirements.md: "Vocaster Feedback, Host muted"). Labels are kept short; the longer explanation lives in the menu status line. Proposed set, most urgent first:
 
-1. "AccessVocaster, no output chosen. Announcements are silent."
-2. "AccessVocaster, output lost. Announcements stopped."
-3. "AccessVocaster, Vocaster not connected. Microphone state unknown."
+1. "AccessVocaster, no output."
+2. "AccessVocaster, output lost."
+3. "AccessVocaster, not connected."
 4. "AccessVocaster, Host muted, Guest live."
 5. "AccessVocaster, Host live, Guest live."
+6. "AccessVocaster, paused." (silence for now)
 
 Role: button with a menu. The label updates in place and is not spoken by itself; spoken changes come through the event pipeline (4.1.3, status without focus move).
 
@@ -50,7 +72,7 @@ Opened with VoiceOver (Control+Option+M to reach the menu bar, then the item) or
 2. Speak status. Shortcut shown in the menu.
 3. Separator.
 4. Announcements submenu: check items, each with a text state: Mute, Gain, Microphone selection, Enhance, Auto Gain (experimental), Connection, Bluetooth, Muted reminder. Checked items are announced by VoiceOver as "checked". Tones on and Speech on sit at the top of the same submenu as separate check items (M2: tones off separately from speech).
-5. Mute reminder (check item with the text "Muted reminder: off" or "Muted reminder: every 30 seconds").
+5. Reminder while muted (check item with the text "Reminder while muted: off" or "Reminder while muted: every 30 seconds"). The name differs from the "Muted reminder" group in Settings and from the "Muted reminder" item in the Announcements submenu, which is renamed "Reminder events" there, so no two controls share a name.
 6. Output submenu: radio list of outputs by full name, with "No output (silent)". The Vocaster output carries the suffix "warning: speech may be heard on calls or recordings". Choosing it opens the confirmation dialog (section 6.3).
 7. Test announcement. Plays only on the chosen output.
 8. Separator.
@@ -65,7 +87,7 @@ Keyboard in the menu: arrow keys, Return, Escape and type-to-select are system b
 
 Same structure and wording. Differences:
 
-- Notification area icon with the same four shapes. The tooltip text equals the accessible label above. Reached by Windows+B, then arrows, then Enter or the Applications key for the menu.
+- Notification area icon with the same four shapes. The accessible name equals the short label above and the tooltip carries the same text. JAWS may read a tooltip only on hover, not on focus (screen-reader-sim.md finding 10), so the design does not depend on it: the first line of the menu is the full status text, and Speak status gives it by speech. Verify with JAWS and Narrator before release. Reached by Windows+B, then arrows, then Enter or the Applications key for the menu.
 - Menu uses standard Win32 or WinUI menu items. Mnemonics are underlined letters: Speak status (S), Announcements (A), Output (O), Settings (E), Help (H), Quit (Q).
 - Quit is the last item. Closing the Settings window never quits the app.
 - Windows is "experimental, VM-tested" until confirmed on a physical PC (requirements.md, Validation). That label appears in About and in the Windows Help page, not in the menu.
@@ -74,19 +96,22 @@ Same structure and wording. Differences:
 
 Principles: no use of the screen-reader modifier keys (VoiceOver Control+Option; JAWS Insert and Caps Lock; NVDA Insert and Caps Lock; Narrator Caps Lock and Insert). Global hotkeys are off the system shortcut list. All are rebindable in Settings, with conflict detection, and all have a menu equivalent (2.1.1, 2.1.4 character-key shortcuts: none are single characters).
 
-| Action | Mac default | Windows default |
-|---|---|---|
-| Speak status | Control+Shift+Command+S | Ctrl+Alt+Shift+S |
-| Mute or unmute reminder toggle | Control+Shift+Command+R | Ctrl+Alt+Shift+R |
-| Silence announcements for now (panic) | Control+Shift+Command+Period | Ctrl+Alt+Shift+Period |
-| Open Settings | Command+Comma (when app is active) | Ctrl+Comma (when app is active) |
+Global hotkeys are set by the user and are unset by default (answers.md Q23). The app ships with no global key combination, so none can collide with a screen reader or another app. The user records each one in Settings, group "Keyboard shortcuts".
+
+| Action | Global hotkey |
+|---|---|
+| Speak status | Unset until the user records one |
+| Reminder while muted, on or off | Unset until the user records one |
+| Silence announcements for now | Unset until the user records one |
+
+Open Settings uses the standard in-app shortcut, Command+Comma on Mac and Ctrl+Comma on Windows, only when the app is active. It is not global.
 
 Rules:
 
 - Hotkeys never touch the device. The app is read-only (R-0.1). No hotkey mutes or changes gain.
 - "Silence for now" stops current speech and tones and suspends announcements until pressed again or until the user turns them back on from the menu. It speaks nothing when entering silence, and the icon label becomes "AccessVocaster, announcements paused". Pressing it again says "Announcements resumed".
 - Hotkeys are global and need no extra Mac permission when registered with the system hotkey API (Jacob to confirm). If registration fails, the setting shows "Hotkey unavailable: used by another app" in text and in the status line of the Settings window.
-- Hotkeys are on by default for Speak status only. The other two are unset until the user records them, to avoid surprise collisions.
+- No hotkey is on by default. Until one is set, every action is still reachable from the menu.
 
 ## 5. Settings window
 
@@ -101,8 +126,9 @@ Heading level 2 for each group.
 1. Group "Output"
    - Pop-up button "Announcement output", value is the output name or "No output (silent)".
    - Static text under it: "Announcements are silent until you choose an output." (shown only when none chosen).
+   - Static text with the Vocaster warning when that output is selected. It is placed directly after the pop-up in focus order, before the test button. It is also set as the pop-up's accessibility description, so VoiceOver reads it with the pop-up value.
    - Button "Play test announcement".
-   - Static text with the Vocaster warning when that output is selected.
+   Focus order in this group: pop-up, warning text (when shown), test button.
 2. Group "Voice and volume"
    - Pop-up "Voice", from installed system voices.
    - Button "Test voice".
@@ -112,15 +138,15 @@ Heading level 2 for each group.
    - Check box "Speak announcements".
 3. Group "What to announce"
    - Check boxes, each with its own label: Mute and unmute, Gain, Microphone selection, Enhance, Auto Gain (experimental), Connection, Bluetooth, Muted reminder.
-   - Gain has two nested check boxes: Host gain, Guest gain.
+   - Gain has two nested check boxes, Host gain and Guest gain, inside a group named "Gain announcements" (group role, so VoiceOver reads the group name on entry).
 4. Group "Muted reminder"
    - Check box "Repeat a tone while muted", off by default.
    - Stepper with text field "Interval in seconds", range 5 to 120, default 30. Text field accepts typing, so no drag-only action (2.5.7).
    - Check boxes "Host" and "Guest" for per-microphone reminders.
 5. Group "Keyboard shortcuts"
-   - For each action: label, recorder field showing the current combination in words, "Clear" button. Record by focusing the field and pressing the combination; Escape cancels recording.
+   - Each hotkey starts unset (Q23). For each action: label, recorder field, "Clear" button. The recorder has the role "Shortcut recorder" and its value is the combination in words, for example "Shortcut recorder, Control Shift Command S", or "none" when unset. Record by focusing the field and pressing the combination; Escape cancels recording.
 6. Group "Startup"
-   - Check box "Launch at login". Static text beside it states "Launch at login: off" or "on".
+   - Check box "Launch at login". Its on or off state is the check box value only; there is no separate static text, so it is read once.
 7. Group "About"
    - Static text: version, architecture, hardware matrix link, privacy notice link, independence statement.
    - Link buttons "Open help" and "Open privacy notice".
@@ -131,7 +157,7 @@ No time limits other than the user's reminder interval (2.2.3). No auto-closing 
 
 ### 6.1 Constraints
 
-- Every tone is 200 ms or shorter (M2). Proposed lengths are well under that.
+- Every feedback tone is under 200 ms (M2). The repeating muted reminder may run up to 300 ms (Q15). Tone and speech start together (Q20).
 - Mute and unmute differ by pitch pattern, not volume (M2).
 - Pure sine tones with 5 ms fades, no clicks. Mono, centred. Sample rate 48 kHz, pre-rendered at build time and held in memory, so playback begins within the 100 ms target. Tones are original synthesised works with no third-party samples (provenance).
 - All patterns differ in rhythm and pitch contour so they remain distinct for users with hearing loss in the highest range: frequencies stay between 300 and 1000 Hz.
@@ -142,7 +168,7 @@ No time limits other than the user's reminder interval (2.2.3). No auto-closing 
 |---|---|---|
 | Muted | Two notes falling: 880 Hz then 587 Hz, 60 ms each | 120 ms |
 | Unmuted | Two notes rising: 587 Hz then 880 Hz, 60 ms each | 120 ms |
-| Muted reminder | Three equal pulses at 440 Hz, 40 ms with 60 ms gaps. Soft level, lower than mute tone | 220 ms (the one allowed exception is the reminder, which is not a feedback cue under M2; Jacob and Tim to confirm) |
+| Muted reminder | Three equal pulses at 440 Hz, 40 ms with 60 ms gaps. Soft level, lower than mute tone | 220 ms (Tim allows the repeating reminder up to 300 ms, answers.md Q15; mute and unmute cues stay under 200 ms) |
 | Gain change (settled) | One note, pitch follows gain: 500 Hz at minimum rising to 900 Hz at maximum across the dial range. Host uses a plain tone, Guest the same tone with a short second pulse | 80 ms (Guest 160 ms) |
 | Microphone selected | Host: one 660 Hz note. Guest: two 660 Hz notes | 70 ms and 170 ms |
 | Enhance on | Short rising pair 700 to 1000 Hz | 100 ms |
@@ -177,7 +203,7 @@ Phrases are short, plain, one fact each, spoken in the user's chosen voice. Plac
 | Reminder, spoken variant (optional, off) | "Host is still muted." |
 | Gain | "Host gain {n} decibels." / "Guest gain {n} decibels." |
 | Selection | "Host selected." / "Guest selected." |
-| Enhance | "Host Enhance on." / "Guest Enhance off." |
+| Enhance | "Host Enhance is on." / "Guest Enhance is off." |
 | Auto Gain start | "Auto Gain started." |
 | Auto Gain result | Wording held until verified on hardware (requirements.md A1). Interim: "Auto Gain finished." Help marks the feature experimental. |
 | Connected | "Vocaster connected. Host muted. Guest live." |
@@ -191,7 +217,9 @@ Phrases are short, plain, one fact each, spoken in the user's chosen voice. Plac
 | Status, disconnected | "Vocaster not connected. Microphone state unknown." (fixed by T1) |
 | Test | "This is a test announcement." |
 
-"Live" is used for unmuted because it is shorter and never mistaken for "muted" (the words differ in their first sounds). The word "unmuted" is avoided: it differs from "muted" by one quiet syllable and is the likeliest mishearing. Proposed, Tim to confirm.
+"Live" is used for unmuted because it is shorter and never mistaken for "muted" (the words differ in their first sounds). The word "unmuted" is avoided: it differs from "muted" by one quiet syllable and is the likeliest mishearing. Tim has chosen "live" (answers.md Q16).
+
+Test plan for "live" (screen-reader-sim.md finding 3 warns of "lived" or a mishearing): before release, play "Host live." and "Guest live." in the default VoiceOver voices on Mac and the Windows voices used with JAWS and Narrator, at the user's usual speech rates, including fast. Listeners record whether each phrase is heard as "live" (the short "i" in "give", meaning active) and never as "lived" or "leave". Test also with Tim's chosen voice. If any real voice mispronounces or is misheard, fall back to "Host unmuted." with a short pause before "unmuted" (about 150 ms, built into the pre-rendered clip), and keep "muted" without a pause. Revisit the choice if Tim mishears it in use.
 
 Rules: mic name always comes first so the user knows the subject; no jargon; no units other than decibels; numbers spoken as whole numbers or one decimal; no spoken "paired" or "connected" for Bluetooth (R-0.5 and Honest limits).
 
@@ -255,11 +283,12 @@ Rules: each condition is spoken once, then not repeated until it changes. Errors
 
 ## 12. Open questions
 
-- No `docs/brand.md` exists. Is there a brand file for AccessVocaster, or should the app stay native and unbranded? (Simon recommends native and unbranded.)
+Resolved by Tim: native and unbranded (Q14); reminder up to 300 ms (Q15); "live" (Q16); tone and speech together (Q20); hotkeys user-set and unset by default (Q23, so no default modifier clash on Windows).
+
+Still open:
+
 - Product name: "AccessVocaster" in this design, "Vocaster Feedback" in the prototype and requirements. Which is final?
-- Is the 220 ms reminder tone acceptable, or must it also stay within 200 ms? (Simon recommends allowing 220 ms; shorten to 200 if Tim prefers.)
-- Is "live" acceptable instead of "unmuted"?
-- Which default modifiers for hotkeys on Windows if Ctrl+Alt+Shift clashes with Tim's JAWS setup?
+- Real-voice test result for "live" (section 7).
 
 ## 13. Recommendations to Sonja
 
