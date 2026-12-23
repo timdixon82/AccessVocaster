@@ -37,6 +37,16 @@ On untested firmware the app reads only the fields confirmed on hardware: Host m
 
 No data leaves your computer. The app has no network code. It stores your settings on your Mac only. It does not record or send audio. Do not paste logs that contain device names or serial numbers into a public issue.
 
+The identifier of the output you choose is stored on your Mac only, in the app's preferences. For a Bluetooth output that identifier contains the device's address. It is never logged or sent anywhere.
+
+## Remove the app and its data
+
+Quit the app and delete it. To remove everything it stored, delete these, which hold only your own settings, the output identifier and speech made on your Mac:
+
+- The speech folder: `~/Library/Caches/org.accessvocaster.app`
+- The preferences, including the chosen output identifier: run `defaults delete org.accessvocaster.app` in Terminal.
+- The settings file: the `AccessVocaster` folder in `~/Library/Application Support`.
+
 ## Build and test
 
 You need macOS, the Xcode command-line tools and libusb (for example from Homebrew).
@@ -64,6 +74,8 @@ The app needs macOS 13 or later. It is silent until you choose an output: open t
 Tones are made by the program itself. Speech is made on your own Mac the first time the app runs, with your system voice, and kept in your Caches folder (`~/Library/Caches/org.accessvocaster.app`). While that is happening the menu says "Preparing voices" and speech may start a little late. The folder holds no personal data and is limited in size; delete it at any time and the app makes it again. The repository and the app contain no audio files: `bash scripts/check-no-audio-files.sh .` checks this, and `bash scripts/check-swift-audio-rules.sh` checks that no code can play on the default output.
 
 The app installs no login item.
+
+For the hardware delay check, start the app from Terminal with `build/AccessVocaster.app/Contents/MacOS/AccessVocaster --latency-probe`. When you quit, it prints one line of numbers to the Terminal window: how long the software took from an announcement to handing the sound to the engine. It records no text and no device identifiers, and sends nothing. It does not include the delay of the output device or of Bluetooth, which only a recording can measure.
 
 ## Release gates
 

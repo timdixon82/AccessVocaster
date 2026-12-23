@@ -94,8 +94,17 @@ final class WriteSynthesiser: Synthesiser {
 /// the length of the call.
 final class SayFileSynthesiser: Synthesiser {
     private let scratch: URL
+    private let executable: String
+    private let timeout: TimeInterval
     private let queue = DispatchQueue(label: "org.accessvocaster.speech.say")
-    init(scratch: URL) { self.scratch = scratch }
+    /// `executable` and `timeout` are only changed by tests. A say that has
+    /// not finished after `timeout` seconds is stopped, so a hung process can
+    /// never hold the speech queue.
+    init(scratch: URL, executable: String = "/usr/bin/say", timeout: TimeInterval = 15) {
+        self.scratch = scratch
+        self.executable = executable
+        self.timeout = timeout
+    }
 
     func render(_ text: String, key: CacheKey, completion: @escaping (Result<[Float], Error>) -> Void) {
         queue.async {
@@ -104,7 +113,7 @@ final class SayFileSynthesiser: Synthesiser {
                 let out = self.scratch.appendingPathComponent(UUID().uuidString + ".caf")
                 defer { try? FileManager.default.removeItem(at: out) }
                 let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+                process.executableURL = URL(fileURLWithPath: self.executable)
                 process.environment = [:]
                 // Words per minute from the 0 to 1 rate: 0.5 is about 180.
                 let wpm = max(80, min(400, Int(key.rate * 360)))
@@ -113,10 +122,20 @@ final class SayFileSynthesiser: Synthesiser {
                 process.standardInput = input
                 process.standardOutput = FileHandle.nullDevice
                 process.standardError = FileHandle.nullDevice
+                let exited = DispatchSemaphore(value: 0)
+                process.terminationHandler = { _ in exited.signal() }
                 try process.run()
-                input.fileHandleForWriting.write(Data(text.utf8))
-                try input.fileHandleForWriting.close()
-                process.waitUntilExit()
+                // A write to a pipe that say already closed must not raise a
+                // signal or an exception: it only means say is finished.
+                let writer = input.fileHandleForWriting
+                _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
+                try? writer.write(contentsOf: Data(text.utf8))
+                try? writer.close()
+                if exited.wait(timeout: .now() + self.timeout) == .timedOut {
+                    process.terminate()
+                    _ = exited.wait(timeout: .now() + 2)
+                    throw SpeechError.timedOut
+                }
                 guard process.terminationStatus == 0 else { throw SpeechError.say(process.terminationStatus) }
                 let file = try AVAudioFile(forReading: out)
                 guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else { throw SpeechError.badFormat }

@@ -7,12 +7,14 @@
 # the call and play through the audio sink (macos/Sources/AudioSink.swift).
 #
 # Fails if any Swift file under macos/Sources contains:
-#   - speak(, NSSpeechSynthesizer, NSSound, NSBeep, AudioServicesPlay...,
-#     AVAudioPlayer, AVPlayer  (they play on the default output),
+#   - speak( (so AVSpeechSynthesizer.speak), NSSpeechSynthesizer, NSSound,
+#     NSBeep, AudioServicesPlaySystemSound and the other AudioServices
+#     calls, AVAudioPlayer, AVPlayer  (they play on the default output),
 #   - DefaultOutputDevice or DefaultSystemOutputDevice (a lookup of the default),
 #   - AVAudioEngine outside EngineSink.swift (one place sets the device),
-#   - /usr/bin/say outside SpeechRenderers.swift, or in that file without -o
-#     (say without -o speaks aloud).
+#   - the say command (any path or the bare name) outside SpeechRenderers.swift,
+#     or in that file without -o (say without -o speaks aloud),
+#   - Process( or NSTask outside SpeechRenderers.swift (no other way to run say).
 # A search that errors is a FAIL, never a PASS.
 # Usage: bash scripts/check-swift-audio-rules.sh [root]   (root defaults to the repository root)
 
@@ -43,15 +45,18 @@ scan() {
   esac
 }
 
-scan "no API that plays on the default output" '\.speak\(|NSSpeechSynthesizer|NSSound|NSBeep|AudioServicesPlay|AVAudioPlayer\b|AVPlayer\b'
+scan "no API that plays on the default output" '(^|[^A-Za-z0-9_])speak[[:space:]]*\(|NSSpeechSynthesizer|NSSound|NSBeep|AudioServicesPlay|AudioServicesCreateSystemSoundID|AVAudioPlayer\b|AVPlayer\b'
 scan "no lookup of the default output device" 'DefaultOutputDevice|DefaultSystemOutputDevice'
 scan "AVAudioEngine only in EngineSink.swift" '\bAVAudioEngine\b' '^macos/Sources/EngineSink.swift:'
-scan "say only in SpeechRenderers.swift" '/usr/bin/say' '^macos/Sources/SpeechRenderers.swift:'
+# The say command by any path ("/usr/bin/say", "bin/say") or as a bare "say" word in quotes.
+SAY='bin/say|["'"'"']say["'"'"']'
+scan "say only in SpeechRenderers.swift" "$SAY" '^macos/Sources/SpeechRenderers.swift:'
+scan "processes only started in SpeechRenderers.swift" '\bProcess[[:space:]]*\(|\bNSTask\b|posix_spawn' '^macos/Sources/SpeechRenderers.swift:'
 
 # In the one file that runs say, the output must go to a file.
 f="$dir/SpeechRenderers.swift"
 if [ -f "$f" ]; then
-  if grep -q '/usr/bin/say' "$f"; then
+  if grep -qE "$SAY" "$f"; then
     if grep -q '"-o"' "$f"; then echo "PASS: say is run with -o (to a file)"; else echo "FAIL: say is run without -o in $f"; status=1; fi
   else
     echo "PASS: no say in $f"

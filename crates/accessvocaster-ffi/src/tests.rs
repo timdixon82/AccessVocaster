@@ -240,6 +240,26 @@ fn header_declares_every_exported_function_and_nothing_else() {
 }
 
 #[test]
+fn the_output_state_values_in_the_header_match_the_source() {
+    for (name, value, arm) in [
+        ("AV_OUTPUT_AVAILABLE", 0, "0 => OutputState::Available"),
+        ("AV_OUTPUT_LOST", 1, "_ => OutputState::Lost"),
+        (
+            "AV_OUTPUT_NONE_CHOSEN",
+            2,
+            "c.no_output_chosen = state == 2",
+        ),
+        ("AV_OUTPUT_CHOSEN", 3, "3 => OutputState::Chosen"),
+    ] {
+        assert!(
+            HEADER.contains(&format!("#define {name} {value}\n")),
+            "{name} is not {value} in the header"
+        );
+        assert!(SOURCE.contains(arm), "the source has no `{arm}`");
+    }
+}
+
+#[test]
 fn the_drift_check_fails_when_one_side_has_an_extra_function() {
     // A function only in the header.
     let header = format!("{HEADER}\nint32_t av_invented(av_core *core);\n");

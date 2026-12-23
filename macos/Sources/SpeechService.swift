@@ -7,11 +7,13 @@ import Foundation
 final class SpeechService: PhraseSource {
     let cache: PhraseCache
     private let live: Synthesiser
+    private let liveFallback: Synthesiser?
     private let queue = DispatchQueue(label: "org.accessvocaster.speech.build", qos: .utility)
 
-    init(cache: PhraseCache, live: Synthesiser) {
+    init(cache: PhraseCache, live: Synthesiser, liveFallback: Synthesiser? = nil) {
         self.cache = cache
         self.live = live
+        self.liveFallback = liveFallback
     }
 
     /// The real service: the user's Caches folder, the system voice and rate.
@@ -21,9 +23,9 @@ final class SpeechService: PhraseSource {
         let root = base.appendingPathComponent("phrases", isDirectory: true)
         let key = CacheKey(voice: "", rate: AVSpeechUtteranceDefaultSpeechRate,
                            language: AVSpeechSynthesisVoice.currentLanguageCode(), appVersion: appVersion)
-        let cache = PhraseCache(root: root, key: key, synth: WriteSynthesiser(),
-                                fallback: SayFileSynthesiser(scratch: base.appendingPathComponent("scratch", isDirectory: true)))
-        return SpeechService(cache: cache, live: WriteSynthesiser())
+        let scratch = base.appendingPathComponent("scratch", isDirectory: true)
+        let cache = PhraseCache(root: root, key: key, synth: WriteSynthesiser(), fallback: SayFileSynthesiser(scratch: scratch))
+        return SpeechService(cache: cache, live: WriteSynthesiser(), liveFallback: SayFileSynthesiser(scratch: scratch))
     }
 
     /// Make the folder and render what is missing, off the announcement path.
@@ -37,8 +39,13 @@ final class SpeechService: PhraseSource {
     func samples(for text: String) -> [Float]? { cache.samples(for: text) }
 
     func speakLive(_ text: String, completion: @escaping ([Float]?) -> Void) {
-        live.render(text, key: cache.key) { result in
-            if case .success(let s) = result { completion(PhraseCache.normalised(s)) } else { completion(nil) }
+        // The write route first; if it gives nothing, the say route (to a file, never aloud).
+        live.render(text, key: cache.key) { [liveFallback, cache] result in
+            if case .success(let s) = result, !s.isEmpty { completion(PhraseCache.normalised(s)); return }
+            guard let liveFallback else { completion(nil); return }
+            liveFallback.render(text, key: cache.key) { second in
+                if case .success(let s) = second, !s.isEmpty { completion(PhraseCache.normalised(s)) } else { completion(nil) }
+            }
         }
     }
 }

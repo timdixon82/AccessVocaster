@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
     private let directory = CoreAudioDirectory()
     private let speech = SpeechService.standard(appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
     private var player: AnnouncementPlayer?
+    /// Only with the argument --latency-probe (see LatencyProbe.swift).
+    private let probe: LatencyProbe? = CommandLine.arguments.contains("--latency-probe") ? LatencyProbe() : nil
     private var outputs: OutputManager?
     private var audioProblem: String?
     private var preparingVoices = false
@@ -30,10 +32,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
             sink: engine, directory: directory,
             report: { [weak bridge] in bridge?.outputChanged($0) },
             flush: { [weak self] in self?.player?.flush() },
-            failed: { [weak self] _ in self?.audioProblem = StatusText.audioStartFailed; self?.rebuildMenu() })
+            failed: { [weak self] _ in self?.audioProblem = StatusText.audioStartFailed; self?.rebuildMenu() },
+            restarted: { [weak self] in self?.player?.replayCut() })
         self.outputs = outputs
         if let speech {
-            let player = AnnouncementPlayer(sink: engine, phrases: speech, done: { [weak bridge] in bridge?.announcementDone($0) })
+            let player = AnnouncementPlayer(
+                sink: probe.map { ProbingSink(engine, probe: $0) } ?? engine, phrases: speech,
+                done: { [weak bridge] in bridge?.announcementDone($0) }, probe: probe)
             self.player = player
             bridge.onAnnouncementOnCoreQueue = { player.handle($0) }
         }
@@ -61,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
 
     func applicationWillTerminate(_ notification: Notification) {
         bridge?.shutdown()
+        if let line = probe?.summary() { FileHandle.standardError.write(Data((line + "\n").utf8)) }
     }
 
     /// The sound is played on the core queue; the menu needs no line for it.
@@ -105,11 +111,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         speak.target = self
         speak.isEnabled = started
         menu.addItem(speak)
+        // design.md section 2: Output, then Test announcement.
+        menu.addItem(outputMenuItem())
         let test = NSMenuItem(title: StatusText.testAnnouncementTitle, action: #selector(testAnnouncement), keyEquivalent: "")
         test.target = self
         test.isEnabled = started && outputs?.phase == .running
         menu.addItem(test)
-        menu.addItem(outputMenuItem())
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: StatusText.quitTitle, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }

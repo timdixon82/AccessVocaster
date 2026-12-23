@@ -104,7 +104,11 @@ final class PhraseCache {
         }
     }
 
-    private func file(for text: String) -> URL {
+    /// A stored phrase is a second or two of speech. Anything larger is
+    /// corrupt or tampered with and is ignored (spoken live instead).
+    static let maxFileBytes = 4 * 1024 * 1024
+
+    func file(for text: String) -> URL {
         let name = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
         return directory.appendingPathComponent(name + ".pcm")
     }
@@ -114,8 +118,12 @@ final class PhraseCache {
         lock.lock()
         if let hit = memory[text] { lock.unlock(); return hit }
         lock.unlock()
-        guard let data = try? Data(contentsOf: file(for: text)), data.count % 2 == 0, !data.isEmpty else { return nil }
-        let samples = PhraseCache.decode(data)
+        let url = file(for: text)
+        let size = (try? files.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+        guard size > 0, size <= PhraseCache.maxFileBytes,
+              let data = try? Data(contentsOf: url), data.count % 2 == 0, !data.isEmpty else { return nil }
+        // Held at the tone peak, so a tampered file cannot play at full scale.
+        let samples = PhraseCache.decode(data).map { min(max($0, -ToneBank.peakCap), ToneBank.peakCap) }
         if pinned.contains(text) { lock.lock(); memory[text] = samples; lock.unlock() }
         return samples
     }

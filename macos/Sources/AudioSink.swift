@@ -45,18 +45,22 @@ final class OutputManager {
     private let report: (Int32) -> Void
     private let flush: () -> Void
     private let failed: (String) -> Void
+    private let restarted: () -> Void
     private(set) var phase: Phase = .none
     private(set) var chosenUID: String?
 
     /// `report` gets `AV_OUTPUT_*`. `flush` drops everything queued for the
-    /// old output. `failed` gets a reason in words when the engine will not start.
+    /// old output. `restarted` runs after a configuration change restarted the
+    /// engine on the same output. `failed` gets a reason in words when the engine will not start.
     init(sink: AudioSink, directory: DeviceDirectory, report: @escaping (Int32) -> Void,
-         flush: @escaping () -> Void, failed: @escaping (String) -> Void = { _ in }) {
+         flush: @escaping () -> Void, failed: @escaping (String) -> Void = { _ in },
+         restarted: @escaping () -> Void = {}) {
         self.sink = sink
         self.directory = directory
         self.report = report
         self.flush = flush
         self.failed = failed
+        self.restarted = restarted
     }
 
     /// At launch: start on the saved device if it is there. Returns the state
@@ -103,7 +107,7 @@ final class OutputManager {
         guard phase == .running, let uid = chosenUID else { return }
         flush()
         sink.stop()
-        if directory.isPresent(uid: uid), tryStart() { return }
+        if directory.isPresent(uid: uid), tryStart() { restarted(); return }
         phase = .lost
         report(Int32(AV_OUTPUT_LOST))
     }

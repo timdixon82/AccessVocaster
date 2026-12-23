@@ -115,11 +115,15 @@ enum StatusText {
     static let vocasterSheetTitle = "Use the Vocaster output?"
     static let vocasterSheetText = "Announcements sent here may be heard by people on your call or in your recording."
     static let vocasterSheetUse = "Use Vocaster output"
+    static let vocasterWarning = "warning: speech may be heard on calls or recordings"
     static let cancelTitle = "Cancel"
 
     /// The text of one output in the Output menu.
     static func outputItemTitle(_ d: OutputDevice) -> String {
-        d.isBluetooth ? "\(d.name), \(bluetoothNote)" : d.name
+        var parts = [d.name]
+        if d.isVocaster { parts.append(vocasterWarning) }
+        if d.isBluetooth { parts.append(bluetoothNote) }
+        return parts.joined(separator: ", ")
     }
 
     /// One line when the engine will not start on the chosen output.

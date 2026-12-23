@@ -624,5 +624,132 @@ do {
     b.shutdown()
 }
 
+
+// MARK: pull request 9 fixes
+
+do {
+    // L1: a cache file that is too big is ignored, and a loud one is held at the tone peak.
+    let root = tmp.appendingPathComponent("l1/phrases", isDirectory: true)
+    let key = CacheKey(voice: "", rate: 0.5, language: "en", appVersion: "1")
+    let cache = PhraseCache(root: root, key: key, synth: FakeSynth())
+    try? cache.prepare()
+    try? Data(count: PhraseCache.maxFileBytes + 2).write(to: cache.file(for: "Big."))
+    check(cache.samples(for: "Big.") == nil, "a cache file over the size limit is ignored")
+    try? PhraseCache.encode([1, -1, 1, -1]).write(to: cache.file(for: "Loud."))
+    let loud = cache.samples(for: "Loud.") ?? []
+    check(!loud.isEmpty && loud.allSatisfy { abs($0) <= ToneBank.peakCap + 1e-6 }, "a full scale cache file is held at the tone peak")
+}
+
+func script(_ name: String, _ body: String) -> String {
+    let url = tmp.appendingPathComponent(name)
+    try? "#!/bin/sh\n\(body)\n".write(to: url, atomically: true, encoding: .utf8)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    return url.path
+}
+
+func renderSay(_ exe: String, timeout: TimeInterval, text: String = "Hello.") -> (Bool, TimeInterval) {
+    let say = SayFileSynthesiser(scratch: tmp.appendingPathComponent("scratch", isDirectory: true), executable: exe, timeout: timeout)
+    let done = DispatchSemaphore(value: 0)
+    var failed = false
+    let start = Date()
+    say.render(text, key: CacheKey(voice: "", rate: 0.5, language: "en", appVersion: "1")) { r in
+        if case .failure = r { failed = true }
+        done.signal()
+    }
+    if done.wait(timeout: .now() + 20) == .timedOut { return (false, 20) }
+    return (failed, Date().timeIntervalSince(start))
+}
+
+do {
+    // L2: a say that hangs is stopped; a say that exits at once does not raise on the write.
+    let hung = renderSay(script("hang.sh", "exec sleep 30"), timeout: 0.5)
+    check(hung.0 && hung.1 < 10, "a say that hangs is stopped after the timeout, took \(hung.1) s")
+    let big = String(repeating: "x", count: 2_000_000)
+    let quick = renderSay(script("quick.sh", "exit 0"), timeout: 5, text: big)
+    check(quick.0, "a write to a pipe that say already closed fails quietly, with no crash")
+}
+
+do {
+    // Carol 3: live speech falls back to the say route when the write route gives nothing.
+    let key = CacheKey(voice: "", rate: 0.5, language: "en", appVersion: "1")
+    let cache = PhraseCache(root: tmp.appendingPathComponent("live/phrases", isDirectory: true), key: key, synth: FakeSynth())
+    let dead = FakeSynth(); dead.fail = true
+    let good = FakeSynth()
+    func live(_ service: SpeechService) -> [Float]? {
+        let done = DispatchSemaphore(value: 0)
+        var out: [Float]?
+        service.speakLive("Test.") { out = $0; done.signal() }
+        _ = done.wait(timeout: .now() + 5)
+        return out
+    }
+    check(live(SpeechService(cache: cache, live: dead, liveFallback: good)) != nil, "live speech falls back to the say route")
+    same(good.calls, ["Test."], "the fallback was asked once")
+    check(live(SpeechService(cache: cache, live: dead)) == nil, "with no fallback a failed live render gives nothing")
+    let fine = FakeSynth(), unused = FakeSynth()
+    check(live(SpeechService(cache: cache, live: fine, liveFallback: unused)) != nil && unused.calls.isEmpty, "the fallback is not used when the write route works")
+}
+
+do {
+    // Carol 1: the Vocaster entry carries the warning.
+    let v = OutputDevice(uid: "u", name: "Vocaster Two USB", isBluetooth: false, isVocaster: true)
+    same(StatusText.outputItemTitle(v), "Vocaster Two USB, warning: speech may be heard on calls or recordings", "the Vocaster entry has the warning suffix")
+    let plain = OutputDevice(uid: "p", name: "Speakers", isBluetooth: false, isVocaster: false)
+    same(StatusText.outputItemTitle(plain), "Speakers", "an ordinary output has no suffix")
+    let bt = OutputDevice(uid: "b", name: "Buds", isBluetooth: true, isVocaster: false)
+    same(StatusText.outputItemTitle(bt), "Buds, Bluetooth: delay cannot be removed", "a Bluetooth output keeps its note")
+}
+
+do {
+    // Carol 2: the queue is released at once after an engine restart and after failed live speech.
+    let sink = NullSink(); sink.running = true
+    let source = FakeSource()
+    source.cached["Host muted."] = [0.1]
+    var done: [UInt64] = []
+    let player = AnnouncementPlayer(sink: sink, phrases: source, done: { done.append($0) })
+    player.handle(info(1, "Host muted."))
+    player.flush()
+    sink.completions.removeFirst()()
+    check(done.isEmpty, "a cut announcement is not reported done by the old completion")
+    player.replayCut()
+    sink.completions.removeFirst()()
+    same(done, [1], "after a restart the cut announcement plays again and is reported done")
+    player.replayCut()
+    same(sink.completions.count, 0, "nothing more is replayed")
+    player.flush(); player.replayCut()
+    same(sink.completions.count, 0, "a flush with nothing playing replays nothing")
+
+    // The output manager tells the player only after a successful restart.
+    let s2 = NullSink(), d2 = FakeDirectory()
+    var restarts = 0
+    let m = OutputManager(sink: s2, directory: d2, report: { _ in }, flush: {}, restarted: { restarts += 1 })
+    d2.present = ["a"]
+    m.choose("a")
+    m.configurationChanged()
+    same(restarts, 1, "a configuration restart is announced to the player once")
+    d2.present = []
+    m.configurationChanged()
+    same(restarts, 1, "a failed restart is not")
+
+    // Failed live speech frees the queue; a failed notice does not.
+    var done2: [UInt64] = []
+    let p2 = AnnouncementPlayer(sink: sink, phrases: source, done: { done2.append($0) })
+    p2.handle(info(2, "Uncached text.", tone: 0))
+    source.liveCompletion?(nil)
+    same(done2, [2], "live speech that could not be made releases the queue")
+    p2.handle(info(3, "Uncached notice.", tone: 0, notice: true))
+    source.liveCompletion?(nil)
+    same(done2, [2], "an untested notice that could not be spoken is not marked done")
+}
+
+do {
+    // The latency probe keeps numbers only.
+    let probe = LatencyProbe()
+    check(probe.summary() == nil, "no measurements, no summary")
+    probe.scheduled()
+    check(probe.summary() == nil, "a hand-off with no begin is not counted")
+    probe.begin(); probe.scheduled(); probe.scheduled()
+    check(probe.summary()?.hasPrefix("latency probe: n=1 ") == true, "one begin gives one measurement")
+}
+
 if failures == 0 { print("All Swift tests passed.") }
 exit(failures == 0 ? 0 : 1)

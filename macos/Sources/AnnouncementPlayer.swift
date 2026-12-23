@@ -20,12 +20,18 @@ final class AnnouncementPlayer {
     private let sink: AudioSink
     private let phrases: PhraseSource
     private let done: (UInt64) -> Void
+    private let probe: LatencyProbe?
     private let lock = NSLock()
     private var generation = 0
+    /// The announcement being played, so a restart of the engine can play it
+    /// again, and `cut` the one a flush stopped.
+    private var current: AnnouncementInfo?
+    private var cut: AnnouncementInfo?
     private var gainTones: [Int: [Float]] = [:]
     private var tones: [Int32: [Float]] = [:]
 
-    init(sink: AudioSink, phrases: PhraseSource, done: @escaping (UInt64) -> Void) {
+    init(sink: AudioSink, phrases: PhraseSource, done: @escaping (UInt64) -> Void, probe: LatencyProbe? = nil) {
+        self.probe = probe
         self.sink = sink
         self.phrases = phrases
         self.done = done
@@ -51,15 +57,24 @@ final class AnnouncementPlayer {
     /// Cut the sound and forget anything waiting on live speech. Called when
     /// the output is lost or changed.
     func flush() {
-        lock.lock(); generation += 1; lock.unlock()
+        lock.lock(); generation += 1; cut = current; current = nil; lock.unlock()
         sink.cancelPlayback()
+    }
+
+    /// The engine restarted on the same output after a flush: play the
+    /// announcement that was cut, so the core's queue is released as soon as
+    /// it is heard and not after the 30 second limit.
+    func replayCut() {
+        lock.lock(); let again = cut; cut = nil; lock.unlock()
+        if let again { handle(again) }
     }
 
     /// Called on the core queue for each announcement.
     func handle(_ a: AnnouncementInfo) {
         // No output, no sound, and no call into the sink at all.
         guard sink.isRunning else { return }
-        lock.lock(); generation += 1; let mine = generation; lock.unlock()
+        probe?.begin()
+        lock.lock(); generation += 1; let mine = generation; current = a; cut = nil; lock.unlock()
         // The core only hands over a new announcement while one plays when
         // it is an interruption, so the old one is cut and not reported done.
         sink.cancelPlayback()
@@ -97,7 +112,12 @@ final class AnnouncementPlayer {
     private func speakLive(_ a: AnnouncementInfo, _ mine: Int) {
         phrases.speakLive(a.text) { [weak self] samples in
             guard let self, self.isCurrent(mine), self.sink.isRunning else { return }
-            guard let samples, !samples.isEmpty else { return }  // not heard: not reported done
+            guard let samples, !samples.isEmpty else {
+                // Speech could not be made. Release the queue, except for the
+                // untested-firmware notice, which must only be done once heard.
+                if !a.untestedNotice { self.finish(a.id, mine) }
+                return
+            }
             self.sink.play(tone: [], speech: samples) { [weak self] in self?.finish(a.id, mine) }
         }
     }
@@ -108,7 +128,10 @@ final class AnnouncementPlayer {
     }
 
     private func finish(_ id: UInt64, _ mine: Int) {
-        guard isCurrent(mine) else { return }
+        lock.lock()
+        guard generation == mine else { lock.unlock(); return }
+        current = nil
+        lock.unlock()
         done(id)
     }
 }
