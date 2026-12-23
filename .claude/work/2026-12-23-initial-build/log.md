@@ -64,3 +64,20 @@ PR 6 merged (squash) with Tim approval.
 - [2026-12-23 20:01:51] subagent completed
 - [2026-12-23 20:01:55] subagent completed
 PR 7 (step 4a) merged (squash) with Tim approval. 4b debt: untested notice queue stall test, poll-failed Swift test, first output choice must not speak resumed. Follow-up PR: native-app ci-archetype value (Jed reviews). Test copy worktree at /Users/timdixon/Code/Github/AccessVocaster-test is for Tim hardware run; update it to current origin/main when needed.
+- [2026-12-23 20:24:41] subagent completed
+- [2026-12-23 20:25:20] subagent completed
+- [2026-12-23 20:25:28] subagent completed
+- [2026-12-23 20:36:37] subagent completed
+- [2026-12-23 20:40:30] subagent completed
+- [2026-12-23 20:40:56] subagent completed
+- [2026-12-23 20:44:00] subagent completed
+- [2026-12-23 20:44:48] subagent completed
+- [2026-12-23 20:45:41] subagent completed
+- [2026-12-23 20:47:33] subagent completed
+- [2026-12-23 21:03:14] subagent completed
+- [2026-12-23 21:04:01] subagent completed
+- [2026-12-23 21:04:18] subagent completed
+- [2026-12-23 21:04:41] subagent completed
+- [2026-12-23 21:07:49] subagent completed
+- [2026-12-23 21:19:18] subagent completed
+PR 8 (native-app CI) and PR 9 (step 4b audio) merged (squash) with Tim approval. Dependabot security updates and vulnerability alerts enabled with Tim yes. 4c next: settings, menu, hotkeys, login item, move output UID into core settings and delete UserDefaults key. 4d: pinned libusb, bundle checks, unsigned dmg, count drops in diagnostics, Swift CodeQL on macOS runner. Open for Tim: hardware guide (helper), audio guide, default-output check.

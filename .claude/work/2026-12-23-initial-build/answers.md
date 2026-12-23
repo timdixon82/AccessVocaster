@@ -20,3 +20,4 @@ Q28 A (structural checks stay; one-time untested-firmware notice naming it; anno
 Q29 C: decide Apple Developer ID signing after the Rust core is finished. Packaging build steps proceed unsigned until then.
 PR 5 merged (squash) with Tim approval. Q30 B: first public release version 0.1.0 as the release tool says; align app Info.plist and README to 0.1.0 at step 3.
 Q31 A: start step 4 now; Tim runs the hardware guide when he can, results feed a fix pass.
+Q32 C: run step 4b (audio) and the CI native-app follow-up as two separate pull requests in parallel.
