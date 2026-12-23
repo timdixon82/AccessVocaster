@@ -9,8 +9,8 @@ def send(data):
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: backend.py path-to-vocaster-usb")
-    # nosemgrep: python.lang.compatibility.python36.python36-compatibility-Popen2
     # This project requires Python 3.7+ (dataclasses), so encoding= is safe.
+    # nosemgrep: python.lang.compatibility.python36.python36-compatibility-Popen2
     process = subprocess.Popen([sys.argv[1], "--watch"], stdout=subprocess.PIPE,
                                text=True, encoding="utf-8", bufsize=1)
     received = queue.Queue()
