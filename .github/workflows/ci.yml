@@ -192,11 +192,11 @@ jobs:
       - name: Guard native-app archetype against web files
         # native-app skips the web checks (see lint.yml and
         # accessibility.yml) only while the facts hold: it fails if any
-        # tracked HTML, CSS or JavaScript file exists outside fuzz, target
+        # tracked HTML, CSS, JavaScript, TypeScript or SVG file exists outside fuzz, target
         # and .claude. It runs in ci.yml, lint.yml and accessibility.yml.
         if: steps.archetype.outputs.is_native_app == 'true'
         run: |
-          files=$(git ls-files -- '*.html' '*.css' '*.js' ':!fuzz/' ':!target/' ':!.claude/')
+          files=$(git ls-files -- ':(icase)*.html' ':(icase)*.htm' ':(icase)*.xhtml' ':(icase)*.css' ':(icase)*.js' ':(icase)*.mjs' ':(icase)*.cjs' ':(icase)*.jsx' ':(icase)*.ts' ':(icase)*.tsx' ':(icase)*.svg' ':!fuzz/' ':!target/' ':!.claude/')
           if [ -n "$files" ]; then
             echo "native-app archetype declared, but web files are tracked:"
             echo "$files"
