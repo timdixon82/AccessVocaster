@@ -2,7 +2,7 @@
 
 This is a technical page for developers and uses terms such as little-endian, bcdDevice and USB without explanation.
 
-Date written: 2026-12-23. Status: pending re-sign by Jed (earlier signature of 2026-12-23 predates the changes to transfer values and the bad-reply rule).
+Date written: 2026-12-23. Status: re-signed by Jed (security agent) on 2026-12-23, after the changes to transfer values and the bad-reply rule.
 
 This page lists the device facts that AccessVocaster uses. It holds numbers, layouts and rules only. It holds no vendor descriptor, no vendor register map and no code from any other project. Code is written from this page, with no other driver source open.
 
@@ -63,7 +63,7 @@ Proposed classification: commands 0 and 2 initialise the session and do not sele
 - The Linux driver sends the same pair at every probe (Linux driver, init and packet code; reference: sound/usb/mixer_scarlett2.c as read 2026-12-23 (10,203 lines): packet, send and receive at lines 2776 to 3002; init at lines 9080 to 9138; line numbers will drift. Signature: see below).
 - Observed on the author's unit: the 24-byte read with request 0xA1, request 0, then a 20 ms wait, then command 0, then command 2 with an 84-byte reply. No setting changed. Sequence counters on the device do change; this is accepted.
 
-Signed by: Jed (security agent) Date: 2026-12-23
+Signed by: Jed (security agent) Date: 2026-12-23 (re-signed after PR 6 fixes at commit 4f1d3ac)
 
 ### Start-up order
 
