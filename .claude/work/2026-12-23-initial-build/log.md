@@ -24,3 +24,5 @@
 - [2026-12-23 15:15:18] subagent completed
 PR 3 merged (squash) with Tim approval 2026-12-23. Q26 A: start Rust protocol crate, clean-room from docs/protocol-facts.md, branches from origin/main.
 - [2026-12-23 15:39:30] subagent completed
+- [2026-12-23 15:41:27] subagent completed
+- [2026-12-23 15:41:36] subagent completed

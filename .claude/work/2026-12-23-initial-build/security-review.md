@@ -174,6 +174,44 @@ Before release (Gate):
 20. Privacy notice and "reads state, never changes a setting" wording in README and help.
 21. Windows: no build until the coexistence gate evidence is reviewed by me; any driver install or elevation needs Tim's recorded approval.
 
+## 12. Amendment (Q27, Q28): tested-firmware list instead of a hard lock
+
+Date: 2026-12-23. Supersedes any earlier text that implies a firmware lock.
+
+Verdict: acceptable. Replacing the lock with a tested-firmware list and a one-time untested-firmware notice does not weaken the write protection. That protection is the closed three-command allow-list (Amendments A to C), which is independent of firmware and stays unchanged. All structural reply checks (length, error field, declared buffer) stay. The change moves risk from "refuse to run" to "may report wrongly", which is an integrity risk, not a device-safety risk.
+
+Residual risks:
+
+- R1 Misread offsets on other firmware: a field may sit at a different offset or mean something else, so the app could announce a wrong mute or level state. In a call this is a harm to the user's trust and privacy (they believe they are muted when they are not).
+- R2 Parser safety on unknown layouts: a longer, shorter or reshaped reply could cause out-of-range reads, panics or hangs.
+- R3 The untested notice is ignored or not heard, so the user over-trusts the output.
+
+Must-do mitigations (Gate: before the first release):
+
+1. All parsing is bounds-checked, with no indexing that can panic and no unsafe code (forbid stays). Short or oversized replies are rejected, never padded or truncated silently.
+2. Offsets are applied only through a capability table keyed by firmware identity. Unknown firmware gets no offsets applied outside that table. No guessing, no nearest-version fallback, no offsets inferred at run time.
+3. Announce only validated fields. A field is announced only when its table entry is confirmed on hardware and its value passes a range and type check. Anything else is reported as "unknown", and unknown never equals unmuted (R-0.4). The mute state is the most sensitive field: if it cannot be validated, say "state unknown", never "muted" or "unmuted".
+4. The untested-firmware notice appears once per firmware, names the firmware, is spoken and shown in text, and is stored by firmware identity only. The "tested with" list lives in README and help, not in a code check that blocks.
+5. Fuzz targets: cargo-fuzz on the reply parser and on the capability lookup, with firmware identity strings and reply lengths and contents as inputs. Add a table-driven test that every firmware not in the table yields only "unknown" fields and no panic. Run a short fuzz in CI and a longer scheduled run.
+6. Firmware identity text is treated as untrusted: length-bounded, UTF-8 validated, and not written to logs beyond the bounded identity (it is a model or version string, not personal data; confirm it holds no serial number before logging).
+7. The three-command allow-list, the transport direction check and the one-second timeout are unchanged, with a test that an untested firmware cannot widen any of them.
+8. Any addition to the tested list needs hardware evidence in docs/evidence/ (scanned by me for identifiers) and a capability table change reviewed as Tier 2.
+
+## 13. Installable macOS package: security controls (Q28, revisits Q21)
+
+An installable package is a new distribution channel, so it is Tier 2. Approval for Developer ID signing and notarisation is Tim's decision (Q21 revisited). Until Tim supplies the identity, a package is ad-hoc signed and users must be told plainly that macOS will warn on first open.
+
+1. Signing: Developer ID Application certificate, hardened runtime on, every nested binary and dylib signed inside-out (helper, libusb, app), no `--deep` signing. Entitlements as in section 2 only.
+2. Notarisation: use an App Store Connect API key with notarytool. Credentials live only in the protected GitHub environment with Tim as required reviewer (section 9). Temporary keychain per run. Nothing in the repository, logs or artefacts. Staple the ticket to the disk image or package.
+3. Container: a signed disk image, or a signed installer package. Prefer the disk image (drag to Applications) so there are no install scripts. If a package is used, it has no pre-install or post-install scripts, installs only under /Applications, and needs no administrator rights beyond the copy.
+4. Checksums: publish SHA-256 for each artefact in the release notes and as a checksums file, plus the build provenance attestation and the SBOM. README tells users how to verify with `shasum -a 256`, `codesign --verify --deep --strict` and `spctl --assess`.
+5. Update path: no auto-update and no update check (no network, A10 and D1). Updates are manual download of a new release. The README says how to check for a new release and how to uninstall (remove the app, the login item, the settings file and the cache folder). Any in-app update check is a new Tier 2 item first.
+6. Library bundling: the pinned, checksum-verified libusb dylib is bundled inside the app, with its install name rewritten to an in-bundle path and signed with the same identity. Check with `otool -L` that no Homebrew or system-library path remains. The LGPL source link, licence text and replacement route (re-sign after replacing) ship in NOTICE and in the disk image. Do not add disable-library-validation without telling me first.
+7. Reproducibility: release built on a clean hosted runner from a tagged commit, `--locked`, no cache. The artefact is built by the release workflow only, never uploaded from a developer machine. The release stays a draft until Tim publishes it.
+8. Release gate checks in CI: no sim or debug code, no networking frameworks linked, bundle identifier as chosen by Tim, deployment target stated, no stray files (such as .p12 or settings) in the image. The ad-hoc build and the signed build must not share a bundle identifier with a different team ID in a way that breaks the login item; document it.
+9. Gatekeeper wording: do not tell users to disable Gatekeeper or run `xattr -d` as the normal route. For ad-hoc builds only, give the documented right-click Open route and state the risk.
+10. Vulnerability reporting: SECURITY.md with a private reporting route, and a rule that a revoked certificate or a serious defect triggers a new release and a notice on the release page.
+
 ## Exceptions
 
 None required at this stage. Ad-hoc signing is a stage, not a bypass.
