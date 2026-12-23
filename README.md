@@ -59,9 +59,11 @@ Build the device reader, the Mac menu-bar app and run the Swift tests. The app l
 
 The reader prints one JSON line per change. For a hardware check, use `scripts/hardware-test.sh`. If the reader reports the control interface is busy, close Vocaster Hub.
 
-This step plays no sound yet. The menu shows the current status and any problem as text. Sound comes with the audio step.
+The app needs macOS 13 or later. It is silent until you choose an output: open the menu, then the Output submenu, and pick headphones or speakers. Sound is played on that output only, never on the system default. If you pick the Vocaster's own output, the app asks first, because people on your call or in your recording may hear it. If the chosen output is unplugged, the app goes silent and says so in the menu, and speaks again when it returns. Bluetooth outputs are marked in the menu text, because their delay cannot be removed.
 
-The app is silent and installs no login item.
+Tones are made by the program itself. Speech is made on your own Mac the first time the app runs, with your system voice, and kept in your Caches folder (`~/Library/Caches/org.accessvocaster.app`). While that is happening the menu says "Preparing voices" and speech may start a little late. The folder holds no personal data and is limited in size; delete it at any time and the app makes it again. The repository and the app contain no audio files: `bash scripts/check-no-audio-files.sh .` checks this, and `bash scripts/check-swift-audio-rules.sh` checks that no code can play on the default output.
+
+The app installs no login item.
 
 ## Release gates
 

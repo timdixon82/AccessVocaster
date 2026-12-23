@@ -345,6 +345,76 @@ fn a_notice_is_not_seen_while_it_is_still_playing() {
 }
 
 #[test]
+fn a_mute_change_interrupts_the_notice_and_the_notice_is_not_marked_seen() {
+    let mut r = Rig::new();
+    r.send_fw("1770", snap([false, false], [20, 20]));
+    let notice = take_notice(&mut r);
+    r.at(500);
+    r.send_fw("1770", snap([true, false], [20, 20]));
+    let next = r.core.next_announcement().expect("mute interrupts");
+    assert!(!next.untested_notice && next.text.contains("Host muted"));
+    r.core.announcement_done(next.id);
+    // The front end abandoned the notice when the mute began. A late done
+    // for it must not record it as spoken.
+    assert!(!r.core.announcement_done(notice.id));
+    r.at(2_000);
+    assert_eq!(r.drain().iter().filter(|a| a.untested_notice).count(), 1);
+}
+
+#[test]
+fn the_queue_does_not_stall_behind_a_notice_that_is_never_reported_done() {
+    let mut r = Rig::new();
+    r.send_fw("1770", snap([false, false], [20, 20]));
+    let _notice = take_notice(&mut r);
+    let mut guest = snap([false, false], [20, 20]);
+    guest.selection = vetoed_selection();
+    r.send_fw("1770", guest);
+    assert!(
+        r.core.next_announcement().is_none(),
+        "waits while the notice plays"
+    );
+    r.at(20_000);
+    assert!(
+        r.core.next_announcement().is_none(),
+        "still inside the limit"
+    );
+    r.at(31_000);
+    let next = r.core.next_announcement().expect("the queue moves on");
+    assert!(next.text.contains("Guest selected") || next.untested_notice);
+    // The notice was never heard, so it is queued again, not lost.
+    r.core.announcement_done(next.id);
+    let rest = r.drain();
+    let notices =
+        rest.iter().filter(|a| a.untested_notice).count() + usize::from(next.untested_notice);
+    assert_eq!(notices, 1);
+}
+
+#[test]
+fn choosing_an_output_is_silent_and_a_returning_output_announces_once() {
+    let mut r = Rig::new();
+    connected(&mut r);
+    // The app starts with no output chosen.
+    r.core.on_output_state(OutputState::Lost);
+    r.drain();
+    r.clock.set(500);
+    r.send(snap([true, false], [20, 20]));
+    r.core.on_output_state(OutputState::Chosen);
+    assert!(
+        r.drain().is_empty(),
+        "choosing speaks nothing, not even resumed"
+    );
+    assert!(!r.core.status_text().contains("Output lost"));
+    // Changing the output while it is lost is also a choice.
+    r.core.on_output_state(OutputState::Lost);
+    r.core.on_output_state(OutputState::Chosen);
+    assert!(r.drain().is_empty());
+    // A device that goes and returns is resumed.
+    r.core.on_output_state(OutputState::Lost);
+    r.core.on_output_state(OutputState::Available);
+    assert_eq!(r.texts(), ["Announcements resumed."]);
+}
+
+#[test]
 fn hub_conflict_is_spoken_once_then_at_most_every_five_minutes() {
     let mut r = Rig::new();
     r.fault(FaultCode::Busy);
@@ -374,6 +444,10 @@ fn reader_restart_is_announced_once() {
     r.drain();
     r.at(10_000);
     assert!(r.drain().iter().all(|a| !a.text.contains("restarted")));
+}
+
+fn vetoed_selection() -> vocaster_protocol::Field<vocaster_protocol::Mic> {
+    vocaster_protocol::Field::Known(vocaster_protocol::Mic::Guest)
 }
 
 /// Finish other announcements and hold the notice as "playing".

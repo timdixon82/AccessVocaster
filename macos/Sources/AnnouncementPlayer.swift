@@ -1,0 +1,114 @@
+import Foundation
+
+/// Where a phrase comes from when it is cached, and how it is made when it is not.
+protocol PhraseSource: AnyObject {
+    /// Cached samples for this exact text, or nil.
+    func samples(for text: String) -> [Float]?
+    /// Make the speech now, for text that is not cached. Not time critical.
+    func speakLive(_ text: String, completion: @escaping ([Float]?) -> Void)
+}
+
+/// Plays what the core announces, through one `AudioSink`, and reports
+/// `done` only after the sound was heard to the end. It never reorders: the
+/// core decides what comes next, and an announcement that arrives while one
+/// is playing is an interruption (design.md section 6.2).
+final class AnnouncementPlayer {
+    /// Q20: tone and speech start together. If Tim or Carol find that
+    /// unintelligible, the fallback is tone then speech: change this one value.
+    static let toneAndSpeechTogether = true
+
+    private let sink: AudioSink
+    private let phrases: PhraseSource
+    private let done: (UInt64) -> Void
+    private let lock = NSLock()
+    private var generation = 0
+    private var gainTones: [Int: [Float]] = [:]
+    private var tones: [Int32: [Float]] = [:]
+
+    init(sink: AudioSink, phrases: PhraseSource, done: @escaping (UInt64) -> Void) {
+        self.sink = sink
+        self.phrases = phrases
+        self.done = done
+        // Buffers are made once, so playing one starts at once.
+        for tone in 1...Int32(AV_TONE_OUTPUT_RESUMED) where tone != AV_TONE_GAIN_HOST && tone != AV_TONE_GAIN_GUEST {
+            tones[tone] = ToneBank.samples(tone: tone)
+        }
+    }
+
+    private func toneSamples(_ a: AnnouncementInfo) -> [Float] {
+        if a.tone == AV_TONE_GAIN_HOST || a.tone == AV_TONE_GAIN_GUEST {
+            let db = ToneBank.gainFromText(a.text) ?? -1
+            let key = Int(a.tone) * 100 + db
+            lock.lock(); defer { lock.unlock() }
+            if let hit = gainTones[key] { return hit }
+            let made = ToneBank.samples(tone: a.tone, gainDb: db >= 0 ? db : nil)
+            gainTones[key] = made
+            return made
+        }
+        return tones[a.tone] ?? []
+    }
+
+    /// Cut the sound and forget anything waiting on live speech. Called when
+    /// the output is lost or changed.
+    func flush() {
+        lock.lock(); generation += 1; lock.unlock()
+        sink.cancelPlayback()
+    }
+
+    /// Called on the core queue for each announcement.
+    func handle(_ a: AnnouncementInfo) {
+        // No output, no sound, and no call into the sink at all.
+        guard sink.isRunning else { return }
+        lock.lock(); generation += 1; let mine = generation; lock.unlock()
+        // The core only hands over a new announcement while one plays when
+        // it is an interruption, so the old one is cut and not reported done.
+        sink.cancelPlayback()
+        let tone = toneSamples(a)
+        let text = a.text
+        if text.isEmpty {
+            if tone.isEmpty { done(a.id); return }
+            sink.play(tone: tone, speech: []) { [weak self] in self?.finish(a.id, mine) }
+            return
+        }
+        if let cached = phrases.samples(for: text) {
+            play(tone: tone, speech: cached, id: a.id, mine: mine)
+            return
+        }
+        // Not cached yet: the tone plays now, the speech is made live and
+        // follows through the same engine.
+        if tone.isEmpty {
+            speakLive(a, mine)
+        } else {
+            sink.play(tone: tone, speech: []) { [weak self] in self?.speakLive(a, mine) }
+        }
+    }
+
+    private func play(tone: [Float], speech: [Float], id: UInt64, mine: Int) {
+        if AnnouncementPlayer.toneAndSpeechTogether {
+            sink.play(tone: tone, speech: speech) { [weak self] in self?.finish(id, mine) }
+        } else {
+            sink.play(tone: tone, speech: []) { [weak self] in
+                guard let self, self.isCurrent(mine) else { return }
+                self.sink.play(tone: [], speech: speech) { [weak self] in self?.finish(id, mine) }
+            }
+        }
+    }
+
+    private func speakLive(_ a: AnnouncementInfo, _ mine: Int) {
+        phrases.speakLive(a.text) { [weak self] samples in
+            guard let self, self.isCurrent(mine), self.sink.isRunning else { return }
+            guard let samples, !samples.isEmpty else { return }  // not heard: not reported done
+            self.sink.play(tone: [], speech: samples) { [weak self] in self?.finish(a.id, mine) }
+        }
+    }
+
+    private func isCurrent(_ mine: Int) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return generation == mine
+    }
+
+    private func finish(_ id: UInt64, _ mine: Int) {
+        guard isCurrent(mine) else { return }
+        done(id)
+    }
+}

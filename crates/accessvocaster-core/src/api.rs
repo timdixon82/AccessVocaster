@@ -17,6 +17,9 @@ use vocaster_protocol::{Field, FirmwareId, Mic, Snapshot};
 /// with nothing, the state is treated as unknown.
 const WATCHDOG_MS: u64 = 3_000;
 
+/// Longest an announcement may play before the core counts it as dropped.
+const PLAY_LIMIT_MS: u64 = 30_000;
+
 /// The Vocaster Hub conflict text is spoken once, then at most this often.
 const BUSY_REPEAT_MS: u64 = 300_000;
 
@@ -61,6 +64,10 @@ pub enum OutputState {
     Available,
     /// The output is gone.
     Lost,
+    /// The user chose an output (the first one, or a different one). Output
+    /// is on, and nothing is announced: "Announcements resumed" is for an
+    /// output that came back, not for a choice.
+    Chosen,
 }
 
 /// What a front end needs to show the state, without any text.
@@ -97,6 +104,8 @@ pub struct Core {
     pending_gain: [Option<(u8, u64)>; 2],
     pending_bt_volume: Option<(u8, u64)>,
     output_ok: bool,
+    /// The announcement taken by the front end and when it was taken.
+    playing_since: Option<(u64, u64)>,
     asleep: bool,
     /// The user chose "silence for now".
     silenced: bool,
@@ -121,6 +130,7 @@ impl Core {
             pending_gain: [None; 2],
             pending_bt_volume: None,
             output_ok: true,
+            playing_since: None,
             asleep: false,
             silenced: false,
             silent: false,
@@ -185,6 +195,13 @@ impl Core {
                 self.raise(Event::OutputResumed);
                 self.sync_reminders();
             }
+            OutputState::Chosen => {
+                // A choice replaces whatever was queued for the old output.
+                self.queue.clear();
+                self.notices.dropped();
+                self.output_ok = true;
+                self.sync_reminders();
+            }
             _ => {}
         }
     }
@@ -238,6 +255,17 @@ impl Core {
                 self.push_event(Event::BluetoothVolume(v));
             }
         }
+        // A front end that never reports done (a hung sink, speech that could
+        // not be made) must not hold the queue for ever: after the limit the
+        // announcement counts as dropped. A notice then stays pending.
+        if let Some((id, since)) = self.playing_since
+            && now.saturating_sub(since) > PLAY_LIMIT_MS
+        {
+            self.playing_since = None;
+            if self.queue.playing_id() == Some(id) {
+                self.queue.done(id);
+            }
+        }
         if let Some(id) = self.notices.in_flight_id()
             && !self.queue.holds(id)
         {
@@ -258,7 +286,16 @@ impl Core {
     /// mute announcement over a non-mute one is returned: the front end
     /// stops the current playback and starts the returned one.
     pub fn next_announcement(&mut self) -> Option<Announcement> {
-        self.queue.take()
+        let before = self.queue.playing_id();
+        let taken = self.queue.take();
+        if let Some(a) = &taken {
+            // An interrupted notice was not heard to the end: pending again.
+            if before.is_some() && before == self.notices.in_flight_id() {
+                self.notices.dropped();
+            }
+            self.playing_since = Some((a.id, self.clock.now_ms()));
+        }
+        taken
     }
 
     /// The front end finished or abandoned an announcement.
@@ -267,6 +304,9 @@ impl Core {
     /// must then store [`Core::settings_json`], so a restart does not repeat
     /// the notice for the same firmware.
     pub fn announcement_done(&mut self, id: u64) -> bool {
+        if self.playing_since.is_some_and(|(p, _)| p == id) {
+            self.playing_since = None;
+        }
         self.queue.done(id);
         let seen = self.notices.done(id);
         if seen {

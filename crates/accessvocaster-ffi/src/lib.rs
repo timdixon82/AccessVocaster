@@ -509,7 +509,8 @@ pub unsafe extern "C" fn av_on_wake(core: *mut AvCore) -> i32 {
     }
 }
 
-/// The chosen output changed: 0 available, 1 lost, 2 none chosen.
+/// The chosen output changed: 0 available, 1 lost, 2 none chosen, 3 the user
+/// chose an output (no "resumed" announcement).
 ///
 /// # Safety
 /// `core` as for `av_free`.
@@ -519,10 +520,10 @@ pub unsafe extern "C" fn av_on_output_state_changed(core: *mut AvCore, state: i3
     unsafe {
         run(core, |c, _| {
             c.no_output_chosen = state == 2;
-            c.core.on_output_state(if state == 0 {
-                OutputState::Available
-            } else {
-                OutputState::Lost
+            c.core.on_output_state(match state {
+                0 => OutputState::Available,
+                3 => OutputState::Chosen,
+                _ => OutputState::Lost,
             });
             AV_OK
         })

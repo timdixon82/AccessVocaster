@@ -506,3 +506,37 @@ fn callbacks_may_be_cleared_and_the_core_keeps_working() {
     assert_eq!(rig.poll(), AV_OK);
     assert!(rig.take().is_empty());
 }
+
+#[test]
+fn choosing_an_output_after_none_was_chosen_says_nothing() {
+    let mut rig = Rig::new();
+    rig.poll();
+    rig.feed(TESTED);
+    rig.poll();
+    rig.finish_announcements();
+    // SAFETY: a live handle, one thread, for the calls below.
+    unsafe {
+        assert_eq!(av_on_output_state_changed(rig.handle, 2), AV_OK);
+        rig.take();
+        assert_eq!(av_on_output_state_changed(rig.handle, 3), AV_OK);
+    }
+    let got = rig.take();
+    assert!(
+        got.iter().all(|r| !matches!(r, Rec::Announcement { .. })),
+        "choosing an output must not announce: {got:?}"
+    );
+    assert_eq!(status_kind(rig.handle), STATUS_RUNNING);
+    // A device that was lost and returns is announced as resumed.
+    // SAFETY: a live handle, one thread.
+    unsafe {
+        assert_eq!(av_on_output_state_changed(rig.handle, 1), AV_OK);
+        rig.take();
+        assert_eq!(av_on_output_state_changed(rig.handle, 0), AV_OK);
+    }
+    let got = rig.take();
+    assert!(
+        got.iter().any(
+            |r| matches!(r, Rec::Announcement { text, .. } if text == "Announcements resumed.")
+        )
+    );
+}
