@@ -15,7 +15,7 @@ It can read: Host and Guest mute, microphone gain, Enhance, Auto Gain, phantom p
 | Item | Status |
 | --- | --- |
 | Focusrite Vocaster Two, firmware 1769, on macOS | Tested by the author |
-| Focusrite Vocaster Two, other firmware | Refused on purpose. Not supported. |
+| Focusrite Vocaster Two, other firmware | Untested. The app still reads it and says the firmware is untested. |
 | Focusrite Vocaster One | Not supported. Untested. |
 | Windows | Not available. No Windows result yet. |
 | Linux | Not supported |

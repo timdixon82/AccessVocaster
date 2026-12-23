@@ -1,0 +1,45 @@
+# Rust checks for the protocol crate and the rest of the workspace.
+#
+# Security rules followed (security-review.md section 4): read-only token,
+# pull_request trigger only, action pinned by full commit hash, no persisted
+# checkout credentials, no event text in run: scripts, no cache restore.
+# The toolchain comes from rust-toolchain.toml (exact version) through the
+# rustup already installed on the hosted runner. cargo-deny is built from the
+# crates.io release at a pinned version with --locked.
+
+name: Rust
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_DENY_VERSION: "0.22.3"
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux identifier grep and forbid(unsafe_code) check
+        run: bash scripts/check-rust-rules.sh
+      - name: Install pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy, warnings are errors
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --locked --all-targets
+      - name: Install cargo-deny
+        run: cargo install --locked cargo-deny --version "$CARGO_DENY_VERSION"
+      - name: Dependency policy
+        run: cargo deny --locked check

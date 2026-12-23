@@ -1,0 +1,14 @@
+[package]
+name = "vocaster-protocol"
+description = "Pure packet encode, decode and validation for the Focusrite Vocaster Two. No I/O."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# No dependencies by design (security-review.md section 5).
+[dependencies]

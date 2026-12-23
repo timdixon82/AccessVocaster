@@ -1,0 +1,61 @@
+# cargo-deny policy. See .claude/work/2026-12-23-initial-build/security-review.md
+# section 5. Run with: cargo deny --locked check
+
+[graph]
+# The reader and protocol crates target macOS and Windows; Linux is for CI.
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+]
+
+[advisories]
+version = 2
+yanked = "deny"
+unmaintained = "workspace"
+# Exceptions need a reason and an expiry date in a comment.
+ignore = []
+
+[licenses]
+version = 2
+# Architecture section 9: allow Apache-2.0, MIT, BSD, ISC, Unicode. GPL and
+# AGPL are not listed, so they are denied.
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# No network code anywhere in this workspace (requirement R-0.2). The reader
+# tree must never gain any of these.
+deny = [
+    { name = "reqwest" },
+    { name = "hyper" },
+    { name = "hyper-util" },
+    { name = "ureq" },
+    { name = "isahc" },
+    { name = "surf" },
+    { name = "curl" },
+    { name = "curl-sys" },
+    { name = "openssl" },
+    { name = "openssl-sys" },
+    { name = "native-tls" },
+    { name = "rustls" },
+    { name = "tokio" },
+    { name = "async-std" },
+    { name = "mio" },
+    { name = "socket2" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
