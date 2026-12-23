@@ -19,3 +19,4 @@ Q27 (Tim, unprompted): do not tie the app to a specific firmware version. Replac
 Q28 A (structural checks stay; one-time untested-firmware notice naming it; announce only validated controls). New requirement (Tim): ship an installable macOS package so users need not build it. Revisits Q21 (signing).
 Q29 C: decide Apple Developer ID signing after the Rust core is finished. Packaging build steps proceed unsigned until then.
 PR 5 merged (squash) with Tim approval. Q30 B: first public release version 0.1.0 as the release tool says; align app Info.plist and README to 0.1.0 at step 3.
+Q31 A: start step 4 now; Tim runs the hardware guide when he can, results feed a fix pass.

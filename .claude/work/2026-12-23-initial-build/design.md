@@ -194,7 +194,7 @@ While a gain dial turns, the app is silent until it settles (180 ms), then plays
 
 ## 7. Spoken phrase wording
 
-Phrases are short, plain, one fact each, spoken in the user's chosen voice. Placeholders in braces. Fixed phrases are pre-rendered clips (for the latency target); gain values are assembled from number clips, which Jacob validates for naturalness.
+Phrases are short, plain, one fact each, spoken in the user's chosen voice. Placeholders in braces. Every phrase, including each gain value from 0 to 70 decibels for each microphone, is a whole pre-rendered clip (for the latency target and natural speech). Gain phrases are never assembled from number clips (architecture.md section 5). Check the gain range against the capability table.
 
 | Event | Phrase |
 |---|---|
@@ -216,6 +216,9 @@ Phrases are short, plain, one fact each, spoken in the user's chosen voice. Plac
 | Status | "Vocaster connected. Host muted, gain 24 decibels. Guest live, gain 18 decibels. Host selected." |
 | Status, disconnected | "Vocaster not connected. Microphone state unknown." (fixed by T1) |
 | Test | "This is a test announcement." |
+| Untested firmware notice (once per firmware, then not repeated) | "This Vocaster firmware, {version}, has not been tested with AccessVocaster. Only checked controls will be announced." |
+
+The firmware wording is "tested" or "untested", never "supported" or "locked" (answers.md Q27, Q28). Help lists the tested firmware versions.
 
 "Live" is used for unmuted because it is shorter and never mistaken for "muted" (the words differ in their first sounds). The word "unmuted" is avoided: it differs from "muted" by one quiet syllable and is the likeliest mishearing. Tim has chosen "live" (answers.md Q16).
 
@@ -249,7 +252,8 @@ A modal sheet titled "Use the Vocaster output?" with text: "Announcements sent h
 |---|---|---|---|---|
 | Device missing at start | Question badge, "Vocaster not connected. Microphone state unknown." | Same | Disconnected tone and phrase once, if output chosen | Automatic retry on plug in; announces "Vocaster connected" |
 | Device unplugged | Same | Same | Disconnected tone and phrase once | Same |
-| Unknown firmware or device | Question badge, "Unsupported Vocaster. Reading is switched off." | Same | One phrase "Unsupported Vocaster. Reading is switched off." | None; Help links to matrix (R-0.3) |
+| Untested firmware | Normal connected icon; label adds "Firmware {version} untested." | "Firmware {version} has not been tested. Only checked controls are announced." | Untested firmware notice once per firmware version (persisted, so not repeated after restart); then only validated controls are announced | None needed; Help lists tested firmware (Q27, Q28, R-0.3) |
+| Unknown device (not a Vocaster Two) | Question badge, "Vocaster not connected. Microphone state unknown." | Same | Nothing spoken | Help explains supported devices |
 | Hub holds the device | Question badge, "Vocaster Hub is using the device." | Same plus "Close Hub to let AccessVocaster read." | Phrase once then retry quietly | Automatic retry; never forced |
 | Output lost | Speaker-off badge | "Output lost: {name}. Announcements stopped." | Nothing played anywhere | On return, resumes and plays output-resumed tone and phrase |
 | Output never chosen | Speaker-off badge | "No output chosen." | Silent | Settings |

@@ -53,3 +53,14 @@ PR 5 ready for merge approval. Debt for step 3: rust job timeout-minutes; grep e
 PR 6 reviews passed (head d116afc, CI re-running after Jed signature commit). Step 4 gates: real launcher (absolute in-bundle path, empty environment), pinned libusb tarball with SHA-256, signing and section 13 controls, hardware bit mapping, rusb access check, add Core::on_reader_restarted to the architecture API list, weekly fuzz failures notify nobody.
 - [2026-12-23 18:29:44] subagent completed
 PR 6 merged (squash) with Tim approval.
+- [2026-12-23 19:15:44] subagent completed
+- [2026-12-23 19:16:08] subagent completed
+- [2026-12-23 19:46:43] subagent completed
+- [2026-12-23 19:47:52] subagent completed
+- [2026-12-23 19:48:47] subagent completed
+- [2026-12-23 19:48:59] subagent completed
+- [2026-12-23 20:01:03] subagent completed
+- [2026-12-23 20:01:43] subagent completed
+- [2026-12-23 20:01:51] subagent completed
+- [2026-12-23 20:01:55] subagent completed
+PR 7 (step 4a) merged (squash) with Tim approval. 4b debt: untested notice queue stall test, poll-failed Swift test, first output choice must not speak resumed. Follow-up PR: native-app ci-archetype value (Jed reviews). Test copy worktree at /Users/timdixon/Code/Github/AccessVocaster-test is for Tim hardware run; update it to current origin/main when needed.
