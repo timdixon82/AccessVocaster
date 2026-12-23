@@ -7,3 +7,6 @@ Q8 First public commit excludes register-map.tsv, diagnostics/ and HANDOVER.md, 
 Q9 Product name AccessVocaster and bundle identifier: A keep the name, new identifier (recommended), B rename to avoid Focusrite trademark.
 Q10 Mute speech latency target under 300 ms: A accept (recommended), B other.
 Q11 Windows VM tool and Windows licence: A you choose and supply, B I propose options.
+
+Q12 Bundle identifier: A neutral one tied to the project name (recommended), B other.
+Q13 README and DESIGN.md say "the author" and drop the MacBook model and your name: A yes (recommended), B no.
