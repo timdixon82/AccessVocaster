@@ -42,3 +42,12 @@ PR 5 ready for merge approval. Debt for step 3: rust job timeout-minutes; grep e
 - [2026-12-23 16:34:52] subagent completed
 - [2026-12-23 16:37:56] subagent completed
 - [2026-12-23 16:43:42] subagent completed
+- [2026-12-23 18:10:09] subagent completed
+- [2026-12-23 18:11:35] subagent completed
+- [2026-12-23 18:11:36] subagent completed
+- [2026-12-23 18:12:18] subagent completed
+- [2026-12-23 18:20:44] subagent completed
+- [2026-12-23 18:21:27] subagent completed
+- [2026-12-23 18:21:38] subagent completed
+- [2026-12-23 18:26:10] subagent completed
+PR 6 reviews passed (head d116afc, CI re-running after Jed signature commit). Step 4 gates: real launcher (absolute in-bundle path, empty environment), pinned libusb tarball with SHA-256, signing and section 13 controls, hardware bit mapping, rusb access check, add Core::on_reader_restarted to the architecture API list, weekly fuzz failures notify nobody.
