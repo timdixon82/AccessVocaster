@@ -74,3 +74,18 @@ pa11y.ci.json
 
 # Playwright test output, local-only, written during browser testing.
 test-results/
+
+# AccessVocaster: never commit prototype inputs, diagnostics, vendor data, speech or signing material
+inputs/
+diagnostics/
+research/
+speech/
+*.aiff
+*.zip
+*.p12
+*.p8
+*.cer
+*.provisionprofile
+*.mobileprovision
+__pycache__/
+*.pyc

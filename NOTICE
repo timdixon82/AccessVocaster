@@ -1,0 +1,21 @@
+AccessVocaster
+Copyright 2026 the AccessVocaster contributors
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+Credits
+
+The Linux kernel Scarlett2 mixer driver (sound/usb/mixer_scarlett2.c, GPL-2.0)
+was read to cross-check protocol facts. Its authors, as listed in that file, are
+credited as a courtesy. No code from that driver is
+copied into this project.
+
+Third-party components
+
+libusb (LGPL-2.1 or later) is linked dynamically by the device reader. It is
+not part of this repository. When release builds bundle libusb, this file will
+record the exact version, the licence text and a link to the corresponding
+source and build script.
+
+Focusrite and Vocaster are trademarks of their owners. This project is
+independent and is not endorsed by Focusrite.
