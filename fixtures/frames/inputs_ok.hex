@@ -1,0 +1,4 @@
+# Reply to a read of the inputs register, sequence 1.
+# Host muted, Guest live, Auto Gain off, Enhance on for Host only.
+00 00 80 00  08 00  01 00  00 00 00 00  00 00 00 00
+01 00  00 00  00 00  01 00

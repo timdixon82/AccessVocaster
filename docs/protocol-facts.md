@@ -4,7 +4,7 @@ This is a technical page for developers and uses terms such as little-endian, bc
 
 Date written: 2026-12-23. Status: signed by Jed on 2026-12-23.
 
-This page lists the device facts that AccessVocaster uses. It holds numbers, layouts and rules only. It holds no vendor descriptor, no vendor register map and no code from any other project. Future code is written from this page, with no other driver source open.
+This page lists the device facts that AccessVocaster uses. It holds numbers, layouts and rules only. It holds no vendor descriptor, no vendor register map and no code from any other project. Code is written from this page, with no other driver source open.
 
 Source key: "Linux" means a read of the Linux kernel Scarlett2 mixer driver, used as a cross-check. "Observed" means seen on a real Vocaster Two by the author. "Both" means the two agree.
 

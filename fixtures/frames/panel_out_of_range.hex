@@ -1,0 +1,6 @@
+# Valid frame, but Host gain 99 (above 70) and selection 7 (not named):
+# the frame is accepted, those two fields parse as unknown.
+00 00 80 00  1B 00  01 00  00 00 00 00  00 00 00 00
+00 00 00  63 1B  00 00 00 00 00 00 00 00 00 00 00 00 00
+07
+00 00 00 00 00 00 00 00

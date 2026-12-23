@@ -1,0 +1,31 @@
+[package]
+name = "accessvocaster-fuzz"
+description = "cargo-fuzz targets for the protocol parser. Outside the main workspace on purpose."
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+# Its own workspace, so the stable workspace build never needs libFuzzer.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+vocaster-protocol = { path = "../crates/vocaster-protocol" }
+
+[[bin]]
+name = "reply_parser"
+path = "fuzz_targets/reply_parser.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "capability_lookup"
+path = "fuzz_targets/capability_lookup.rs"
+test = false
+doc = false
+bench = false

@@ -92,3 +92,7 @@ __pycache__/
 
 # Rust build output
 target/
+
+# Fuzzing output
+fuzz/corpus/
+fuzz/artifacts/

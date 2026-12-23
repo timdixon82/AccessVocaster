@@ -2,7 +2,7 @@
 
 AccessVocaster is an accessibility companion for the Focusrite Vocaster Two. It speaks and plays tones when you change something on the device, such as mute, gain or microphone selection. It works without Vocaster Hub open.
 
-Status: early prototype, version 0.2. It is not a finished or relocatable release. Nothing here is endorsed by Focusrite.
+Status: early prototype. The app bundle version is 0.2 (set in `macos/Info.plist`); the `VERSION` file at the repository root records the agent team template version, not the app. It is not a finished or relocatable release. Nothing here is endorsed by Focusrite.
 
 ## What it reads
 
@@ -20,6 +20,8 @@ It can read: Host and Guest mute, microphone gain, Enhance, Auto Gain, phantom p
 | Windows | Not available. No Windows result yet. |
 | Linux | Not supported |
 
+On untested firmware the app reads only the fields confirmed on hardware: Host mute, gain, Enhance and microphone selection.
+
 ## Honest limits
 
 - Host mute, gain and Enhance have been confirmed by a physical change on the device. Guest mute is read but its press has not been tested.
@@ -28,6 +30,7 @@ It can read: Host and Guest mute, microphone gain, Enhance, Auto Gain, phantom p
 - No test has yet been run with VoiceOver or JAWS speech together with this app.
 - If you play announcements through the Vocaster itself, they can reach a call or recording. Choose a separate output, such as headphones on your computer.
 - The current Mac build needs libusb and the Xcode command-line tools to build, and uses the system Python at /usr/bin/python3. A relocatable build is planned.
+- Pending: a packaged install. Today the app must be built from source. A ready-made macOS package, so that you do not need to build it, is planned (step 6 of the build plan). This text will be reworded when that lands.
 - The app is ad-hoc signed only. It is not notarised.
 
 ## Privacy
@@ -38,9 +41,19 @@ No data leaves your computer. The app has no network code. It stores your settin
 
 You need macOS, the Xcode command-line tools and libusb (for example from Homebrew).
 
-Run the platform-neutral tests:
+Run the platform-neutral Python tests (the prototype; being replaced by the Rust core):
 
     python3 -m unittest discover -s tests -v
+
+The Rust crates are `vocaster-protocol` (packet encode, reply checks, capability table, snapshot parser) and `accessvocaster-core` (state model, announcement policy, reminders, settings). They need the Rust toolchain named in `rust-toolchain.toml`; rustup installs it on first use. Run these from the repository root:
+
+    cargo test --locked --all-targets
+    cargo test --locked --doc
+    cargo fmt --all -- --check
+    cargo clippy --locked --all-targets -- -D warnings
+    bash scripts/check-rust-rules.sh
+
+The `fuzz/` folder holds cargo-fuzz targets outside the main build. To build them, run `cargo build --manifest-path fuzz/Cargo.toml --bins`.
 
 Build only the device reader:
 

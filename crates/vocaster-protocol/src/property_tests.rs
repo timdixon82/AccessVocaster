@@ -1,7 +1,8 @@
 //! Property-style tests with a small fixed-seed generator and simulated
-//! bytes only. No device data, no extra dependencies.
+//! bytes only. No device data, no extra dependencies. These live inside the
+//! crate because they use the crate-private `Request::read_data`.
 
-use vocaster_protocol::{Command, HEADER_LEN, MAX_READ_LENGTH, Request, validate_reply};
+use crate::{Command, HEADER_LEN, MAX_READ_LENGTH, Request, validate_reply};
 
 struct Rng(u64);
 
@@ -121,5 +122,42 @@ fn out_of_range_read_lengths_are_always_refused() {
         let len = (rng.next() % 65_536) as u16;
         let r = Request::read_data(1, 0, len);
         assert_eq!(r.is_ok(), (1..=MAX_READ_LENGTH).contains(&len));
+    }
+}
+
+#[test]
+fn arbitrary_register_data_and_firmware_text_never_panic_and_untested_stays_confirmed_only() {
+    use crate::{FirmwareId, RegisterId, RegisterReads, Snapshot};
+    let mut rng = Rng(0xDEAD_BEEF);
+    for _ in 0..20_000 {
+        let take = |rng: &mut Rng, r: RegisterId| {
+            let n = if rng.next().is_multiple_of(3) {
+                (rng.next() % 40) as usize
+            } else {
+                usize::from(r.length())
+            };
+            rng.bytes(n)
+        };
+        let (i, p, b) = (
+            take(&mut rng, RegisterId::Inputs),
+            take(&mut rng, RegisterId::Panel),
+            take(&mut rng, RegisterId::Bluetooth),
+        );
+        let reads = RegisterReads {
+            inputs: Some(&i),
+            panel: Some(&p),
+            bluetooth: Some(&b),
+        };
+        let n = (rng.next() % 40) as usize;
+        let Ok(fw) = FirmwareId::parse(&rng.bytes(n)) else {
+            continue;
+        };
+        let s = Snapshot::parse(&fw, &reads);
+        if !fw.is_tested() {
+            // Fields without hardware confirmation are never reported.
+            assert_eq!(s.mics[1].mute, crate::Field::Unknown);
+            assert_eq!(s.bluetooth_power, crate::Field::Unknown);
+            assert_eq!(s.mics[0].phantom, crate::Field::Unknown);
+        }
     }
 }

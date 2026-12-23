@@ -1,0 +1,13 @@
+# Host gain turned from 20 to 28, one step every 50 ms, then left alone.
+# Only the settled value is announced, 180 ms after the last step.
+0 snapshot fw=1769 tested=1 mute=0,0 gain=20,20 selection=host
+500 heartbeat
+1050 snapshot fw=1769 tested=1 mute=0,0 gain=21,20 selection=host
+1100 snapshot fw=1769 tested=1 mute=0,0 gain=22,20 selection=host
+1150 snapshot fw=1769 tested=1 mute=0,0 gain=23,20 selection=host
+1200 snapshot fw=1769 tested=1 mute=0,0 gain=24,20 selection=host
+1250 snapshot fw=1769 tested=1 mute=0,0 gain=25,20 selection=host
+1300 snapshot fw=1769 tested=1 mute=0,0 gain=26,20 selection=host
+1350 snapshot fw=1769 tested=1 mute=0,0 gain=27,20 selection=host
+1400 snapshot fw=1769 tested=1 mute=0,0 gain=28,20 selection=host
+2000 heartbeat

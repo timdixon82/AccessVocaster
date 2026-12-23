@@ -1,5 +1,9 @@
 # Rust checks for the protocol crate and the rest of the workspace.
 #
+# The Linux job runs every check. Mac and Windows jobs run the protocol and
+# core tests only (architecture section 9). Each fuzz target runs for 60
+# seconds. A scheduled longer run is a separate change.
+#
 # Security rules followed (security-review.md section 4): read-only token,
 # pull_request trigger only, action pinned by full commit hash, no persisted
 # checkout credentials, no event text in run: scripts, no cache restore.
@@ -29,17 +33,48 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Linux identifier grep and forbid(unsafe_code) check
-        run: bash scripts/check-rust-rules.sh
       - name: Install pinned toolchain from rust-toolchain.toml
         run: rustup toolchain install
+      - name: Linux identifier grep, forbid(unsafe_code) and core dependency check
+        run: bash scripts/check-rust-rules.sh
       - name: Format check
         run: cargo fmt --all -- --check
       - name: Clippy, warnings are errors
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Tests
         run: cargo test --locked --all-targets
+      - name: Doc tests (compile-fail checks that read_data is not public)
+        run: cargo test --locked --doc
+      - name: Build fuzz targets
+        run: cargo build --locked --manifest-path fuzz/Cargo.toml --bins
+      - name: Fuzz reply_parser for 60 seconds
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpus-reply"
+          fuzz/target/debug/reply_parser -max_total_time=60 "$RUNNER_TEMP/corpus-reply"
+      - name: Fuzz capability_lookup for 60 seconds
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpus-cap"
+          fuzz/target/debug/capability_lookup -max_total_time=60 "$RUNNER_TEMP/corpus-cap"
       - name: Install cargo-deny
         run: cargo install --locked cargo-deny --version "$CARGO_DENY_VERSION"
       - name: Dependency policy
         run: cargo deny --locked check
+
+  portable:
+    name: Protocol and core tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Tests
+        run: cargo test --locked -p vocaster-protocol -p accessvocaster-core --all-targets
+      - name: Doc tests
+        run: cargo test --locked -p vocaster-protocol -p accessvocaster-core --doc
