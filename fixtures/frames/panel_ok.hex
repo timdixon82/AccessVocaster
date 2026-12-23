@@ -1,0 +1,6 @@
+# Reply to a read of the panel register, sequence 1 (27-byte payload).
+# Phantom off, Host gain 58, Guest gain 27, Guest selected.
+00 00 80 00  1B 00  01 00  00 00 00 00  00 00 00 00
+00 00 00  3A 1B  00 00 00 00 00 00 00 00 00 00 00 00 00
+01
+00 00 00 00 00 00 00 00

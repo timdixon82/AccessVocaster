@@ -1,0 +1,16 @@
+[package]
+name = "accessvocaster-core"
+description = "State model, announcement policy, reminders and settings for AccessVocaster. No audio, no USB, no wall clock."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Protocol only (step 2 brief, decision 5). A check in scripts/check-rust-rules.sh
+# fails if any other dependency appears.
+[dependencies]
+vocaster-protocol = { path = "../vocaster-protocol", version = "0.1.0" }

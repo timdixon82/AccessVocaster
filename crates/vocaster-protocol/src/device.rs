@@ -1,15 +1,12 @@
 //! Device identity and firmware status.
 
+use crate::capability::TESTED_BCD_DEVICES;
 use core::fmt;
 
 /// USB vendor number.
 pub const VENDOR_ID: u16 = 0x1235;
 /// USB product number.
 pub const PRODUCT_ID: u16 = 0x8217;
-/// Firmware (bcdDevice) numbers this project has been tested with.
-/// This is a record of testing, not a requirement. Add a number here only
-/// after testing that firmware on a real unit. Currently: 1769 (0x06E9).
-pub const TESTED_BCD_DEVICES: &[u16] = &[1769];
 
 /// Why a device was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

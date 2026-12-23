@@ -1,0 +1,3 @@
+# Reply to a read of the Bluetooth register, sequence 1. Power on, volume 12.
+00 00 80 00  02 00  01 00  00 00 00 00  00 00 00 00
+01 0C

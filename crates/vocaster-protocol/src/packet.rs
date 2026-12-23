@@ -4,6 +4,7 @@
 //! error (4), padding (4), then the payload.
 
 use crate::command::Command;
+use crate::registers::RegisterId;
 use core::fmt;
 
 /// Length of the header on every message.
@@ -108,12 +109,28 @@ impl Request {
         )
     }
 
-    /// Read data: offset (4 bytes) and length (4 bytes) as payload.
+    /// Read one known register. The only public way to ask for a read.
+    #[must_use]
+    pub fn read_register(sequence: u16, register: RegisterId) -> Self {
+        let mut payload = Vec::with_capacity(8);
+        payload.extend_from_slice(&register.offset().to_le_bytes());
+        payload.extend_from_slice(&u32::from(register.length()).to_le_bytes());
+        Self::new(Command::ReadData, sequence, payload, register.length())
+    }
+
+    /// Read data: offset (4 bytes) and length (4 bytes) as payload. Not
+    /// public: only [`Request::read_register`] may build a read.
     ///
     /// # Errors
     /// [`ProtocolError::InvalidReadLength`] if `length` is 0 or above
     /// [`MAX_READ_LENGTH`].
-    pub fn read_data(sequence: u16, offset: u32, length: u16) -> Result<Self, ProtocolError> {
+    // Used by tests only; `read_register` is the public path.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn read_data(
+        sequence: u16,
+        offset: u32,
+        length: u16,
+    ) -> Result<Self, ProtocolError> {
         if length == 0 || length > MAX_READ_LENGTH {
             return Err(ProtocolError::InvalidReadLength);
         }
@@ -254,6 +271,26 @@ mod tests {
             8, 0, 0, 0, // length
         ];
         assert_eq!(bytes, expected);
+    }
+
+    #[test]
+    fn read_register_encodes_the_table_offset_and_length() {
+        let bytes = Request::read_register(5, RegisterId::Inputs).encode();
+        assert_eq!(bytes, Request::read_data(5, 0x1BE, 8).unwrap().encode());
+        let panel = Request::read_register(1, RegisterId::Panel);
+        assert_eq!(panel.reply_payload_len(), 27);
+    }
+
+    #[test]
+    fn reply_padding_is_not_checked() {
+        // The facts page lists four required reply checks (command, sequence,
+        // size, error) and says padding is zero in a request. Padding is not
+        // one of the required checks, so a non-zero value is accepted. This
+        // test records that intent; Jacob to confirm before it changes.
+        let req = Request::session_start_1(1);
+        let mut r = reply(0, 0, 1, 0, &[]);
+        r[12] = 1;
+        assert!(validate_reply(&req, &r).is_ok());
     }
 
     #[test]

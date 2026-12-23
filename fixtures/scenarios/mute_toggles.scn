@@ -1,0 +1,13 @@
+# Ten Host mute toggles in ten seconds, one per second. The scenario
+# front end plays each announcement at once, so each toggle is heard.
+0 snapshot fw=1769 tested=1 mute=0,0 gain=20,20 selection=host
+1000 snapshot fw=1769 tested=1 mute=1,0 gain=20,20 selection=host
+2000 snapshot fw=1769 tested=1 mute=0,0 gain=20,20 selection=host
+3000 snapshot fw=1769 tested=1 mute=1,0 gain=20,20 selection=host
+4000 snapshot fw=1769 tested=1 mute=0,0 gain=20,20 selection=host
+5000 snapshot fw=1769 tested=1 mute=1,0 gain=20,20 selection=host
+6000 snapshot fw=1769 tested=1 mute=0,0 gain=20,20 selection=host
+7000 snapshot fw=1769 tested=1 mute=1,0 gain=20,20 selection=host
+8000 snapshot fw=1769 tested=1 mute=0,0 gain=20,20 selection=host
+9000 snapshot fw=1769 tested=1 mute=1,0 gain=20,20 selection=host
+10000 snapshot fw=1769 tested=1 mute=0,0 gain=20,20 selection=host
