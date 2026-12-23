@@ -33,3 +33,12 @@ Acceptable. The licence is "(MIT OR Apache-2.0) AND NCSA". NCSA is a permissive 
 <!-- TASK -->
 - [ ] Add a short CI fuzz run and a scheduled longer fuzz run (section 12 item 5), with a fuzz-specific deny config allowing NCSA `priority:medium` `owner:sean` `from:jed-pr5` `tag:security`
 <!-- /TASK -->
+
+## Re-check of commit 5a43404 (Jed)
+
+Verdict: pass.
+- rust.yml: read-only contents permission, pull_request trigger only, checkout pinned by full hash with persist-credentials false, no secrets, no event text in run steps, concurrency set. Fuzz steps use only RUNNER_TEMP.
+- Advisory: the rust job has no timeout-minutes (portable has 20). Add timeout-minutes: 30 in a later change.
+- Uninstrumented blind fuzz for 60 seconds is acceptable as an interim. It must be replaced by instrumented fuzzing before release.
+- check-rust-rules.sh: failures and cargo tree errors now set status 1. Minor: a grep error (exit 2) would read as PASS.
+- packet.rs comment and README sentence: accurate, no security concern.
