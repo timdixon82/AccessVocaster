@@ -30,3 +30,4 @@ PR 3 merged (squash) with Tim approval 2026-12-23. Q26 A: start Rust protocol cr
 - [2026-12-23 15:48:11] subagent completed
 - [2026-12-23 15:48:17] subagent completed
 - [2026-12-23 15:48:19] subagent completed
+PR 4 merged (squash) with Tim approval. Carol notes to fold into step 2: README version number, mention Rust crate and cargo commands, protocol-facts sentence out of date, padding test. Jed advice: widen Linux-identifier grep; open pre-release gates: capability table, fuzz targets, weekly cargo audit, SBOM.
