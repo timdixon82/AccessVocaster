@@ -1,4 +1,4 @@
-# Protocol facts: Focusrite Vocaster Two (firmware 1769)
+# Protocol facts: Focusrite Vocaster Two (tested with firmware 1769)
 
 This is a technical page for developers and uses terms such as little-endian, bcdDevice and USB without explanation.
 
@@ -14,12 +14,12 @@ Source key: "Linux" means a read of the Linux kernel Scarlett2 mixer driver, use
 | --- | --- | --- |
 | USB vendor number | 0x1235 | Both |
 | USB product number | 0x8217 | Both |
-| Firmware number (bcdDevice) | 1769 (0x06E9) | Both |
+| Firmware number (bcdDevice) | 1769 (0x06E9) is the tested version, not a requirement | Both |
 | Control interface | Interface number 3, vendor class 255 | Both |
 | Notification endpoint | The interrupt-in endpoint of interface 3 (0x83 on the tested unit) | Both |
 | Audio interfaces | Interfaces 0 to 2. Never opened or claimed by this project. | Observed |
 
-Any other firmware number is refused. No unknown register is read.
+Any firmware number is accepted. Firmware 1769 is the version tested so far; other numbers are reported as untested. The vendor and product numbers must match. Every reply check below stays mandatory, and no unknown register is read.
 
 ## Message layout
 
