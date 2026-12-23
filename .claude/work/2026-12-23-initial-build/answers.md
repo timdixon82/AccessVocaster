@@ -17,3 +17,4 @@ Q23 A (hotkeys user-set, unset by default).
 Q24 A (redacted). Q25 A (Sean fixes CI on feature/initial-import; Jed reviews workflow changes).
 Q27 (Tim, unprompted): do not tie the app to a specific firmware version. Replace the hard firmware lock with a documented "tested with" firmware list. Needs Jacob and Jed to amend architecture.md and security-review.md, and Sean to change the Rust crate (step 1 was started with the lock).
 Q28 A (structural checks stay; one-time untested-firmware notice naming it; announce only validated controls). New requirement (Tim): ship an installable macOS package so users need not build it. Revisits Q21 (signing).
+Q29 C: decide Apple Developer ID signing after the Rust core is finished. Packaging build steps proceed unsigned until then.
