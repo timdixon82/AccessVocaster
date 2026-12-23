@@ -10,14 +10,16 @@ cd "$(dirname "$0")/.."
 cargo build --locked --release -p accessvocaster-ffi
 lib=target/release
 header=crates/accessvocaster-ffi/include/accessvocaster.h
-frameworks="-framework AppKit -framework Foundation"
 mkdir -p build
 
 if [ "${1:-}" = "test" ]; then
   # Everything except main.swift, plus the test runner.
-  sources=$(ls macos/Sources/*.swift | grep -v '/main.swift$')
-  swiftc -swift-version 5 -O -import-objc-header "$header" $sources macos/Tests/main.swift \
-    -L "$lib" -laccessvocaster_ffi $frameworks -o build/swift-tests
+  set --
+  for f in macos/Sources/*.swift; do
+    case "$f" in */main.swift) ;; *) set -- "$@" "$f" ;; esac
+  done
+  swiftc -swift-version 5 -O -import-objc-header "$header" "$@" macos/Tests/main.swift \
+    -L "$lib" -laccessvocaster_ffi -framework AppKit -framework Foundation -o build/swift-tests
   exec build/swift-tests
 fi
 
@@ -28,7 +30,7 @@ cargo build --locked --release -p vocaster-reader --features rusb
 cp target/release/accessvocaster-reader "$app/Contents/Helpers/"
 cp macos/Info.plist "$app/Contents/Info.plist"
 swiftc -swift-version 5 -O -import-objc-header "$header" macos/Sources/*.swift \
-  -L "$lib" -laccessvocaster_ffi $frameworks -o "$app/Contents/MacOS/VocasterFeedback"
+  -L "$lib" -laccessvocaster_ffi -framework AppKit -framework Foundation -o "$app/Contents/MacOS/VocasterFeedback"
 # Inside out: the helper first, then the app. Never --deep.
 codesign --force --sign - "$app/Contents/Helpers/accessvocaster-reader"
 codesign --force --sign - "$app"
