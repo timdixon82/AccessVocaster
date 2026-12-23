@@ -64,8 +64,8 @@ done
 
 # The word unsafe (whole word, so unsafe_code does not count) may appear only
 # in accessvocaster-ffi, in code. Lines that start with a comment are skipped.
-if [ -d crates ]; then
-  hits=$(grep -rnwI --include='*.rs' --exclude-dir=target unsafe crates fuzz 2>/dev/null)
+if [ "${#scan_dirs[@]}" -gt 0 ]; then
+  hits=$(grep -rnwI --include='*.rs' --exclude-dir=target unsafe "${scan_dirs[@]}")
   rc=$?
   case "$rc" in
     0|1)
