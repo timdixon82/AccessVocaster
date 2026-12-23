@@ -81,3 +81,22 @@ PR 7 (step 4a) merged (squash) with Tim approval. 4b debt: untested notice queue
 - [2026-12-23 21:07:49] subagent completed
 - [2026-12-23 21:19:18] subagent completed
 PR 8 (native-app CI) and PR 9 (step 4b audio) merged (squash) with Tim approval. Dependabot security updates and vulnerability alerts enabled with Tim yes. 4c next: settings, menu, hotkeys, login item, move output UID into core settings and delete UserDefaults key. 4d: pinned libusb, bundle checks, unsigned dmg, count drops in diagnostics, Swift CodeQL on macOS runner. Open for Tim: hardware guide (helper), audio guide, default-output check.
+- [2026-12-23 22:13:51] subagent completed
+- [2026-12-23 22:14:43] subagent completed
+- [2026-12-23 22:14:47] subagent completed
+- [2026-12-23 22:14:56] subagent completed
+- [2026-12-23 22:15:20] subagent completed
+- [2026-12-23 22:15:32] subagent completed
+- [2026-12-23 22:16:31] subagent completed
+- [2026-12-23 22:17:04] subagent completed
+- [2026-12-23 22:46:02] subagent completed
+- [2026-12-23 22:46:43] subagent completed
+- [2026-12-23 22:46:48] subagent completed
+- [2026-12-23 22:46:52] subagent completed
+- [2026-12-23 22:47:02] subagent completed
+- [2026-12-23 22:48:06] subagent completed
+- [2026-12-23 23:03:31] subagent completed
+- [2026-12-23 23:03:56] subagent completed
+- [2026-12-23 23:03:58] subagent completed
+- [2026-12-23 23:07:09] subagent completed
+PR 11 (step 4c) merged (squash) with Tim approval. Debt: Swift silenced flag into core; Option-only hotkeys on macOS 15 unverified; count drops in diagnostics; Swift CodeQL; Dependabot PRs 1, 2, 10 need Jed review. Next: step 4d (pinned libusb tarball with SHA-256, bundle checks, unsigned dmg artifact; Jed reviews workflow). Tim hands-on: hardware guide, audio guide, settings guide.

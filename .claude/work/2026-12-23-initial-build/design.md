@@ -51,6 +51,8 @@ A small template icon in the menu bar: a microphone outline. States are shown by
 
 Icons are monochrome template images so macOS applies contrast and dark mode (1.4.11, at least 3:1). Increase Contrast thickens strokes. No animation, so Reduce Motion needs no special case.
 
+Decision (step 4c, proposed, Tim to confirm): the Mac build keeps system symbols for the status icon (mic.fill, mic.slash.fill, speaker.slash, mic.badge.ellipsis) instead of four custom shapes. Reason: system symbols are template images that follow contrast, dark mode, Increase Contrast and text size with no custom artwork to maintain, and each still differs by shape, so colour is not the only signal. The four states above stay as the meaning. Custom shapes remain an option for the Windows tray if no matching symbols exist. The image has no accessibility description of its own, because the button label already carries the state and a second one may be read twice (to spot check with VoiceOver).
+
 ### Accessible label
 
 The icon's VoiceOver label changes with state and always starts with the app name, then the state straight away (requirements.md: "Vocaster Feedback, Host muted"). Labels are kept short; the longer explanation lives in the menu status line. Proposed set, most urgent first:
@@ -71,7 +73,8 @@ Opened with VoiceOver (Control+Option+M to reach the menu bar, then the item) or
 1. Status line (disabled text): for example "Host muted. Guest live. Selected: Host." When disconnected: "Vocaster not connected. Microphone state unknown." When no output: "No output chosen. Announcements are silent."
 2. Speak status. Shortcut shown in the menu.
 3. Separator.
-4. Announcements submenu: check items, each with a text state: Mute, Gain, Microphone selection, Enhance, Auto Gain (experimental), Connection, Bluetooth, Muted reminder. Checked items are announced by VoiceOver as "checked". Tones on and Speech on sit at the top of the same submenu as separate check items (M2: tones off separately from speech).
+4. Announcements submenu: check items, each with a text state: Mute, Gain, Microphone selection, Enhance, Auto Gain (experimental), Phantom power, Connection, Bluetooth, Reminder events. Checked items are announced by VoiceOver as "checked". At the very top, in this order: "Silence announcements for now" (check item, checked while silenced, the same name as the hotkey action in section 4, so it is also the way to undo silence from the menu), then Tones on and Speech on as separate check items (M2: tones off separately from speech), then a separator, then the event items. Revision 3 additions, accepted at the step 4c conformance review: the Silence item and the Phantom power item.
+   - Phantom power: the item is a switch for the announcement only. Phantom power is a read-only report. The app reports the state the Vocaster gives (for example "Phantom power on") and never sets it; no control, menu item or hotkey changes it (R-0.1). Menu title "Phantom power", state in words ("checked" means the report is spoken). The Settings check box has the same name and sits beside Enhance and Auto Gain in group 3.
 5. Reminder while muted (check item with the text "Reminder while muted: off" or "Reminder while muted: every 30 seconds"). The name differs from the "Muted reminder" group in Settings and from the "Muted reminder" item in the Announcements submenu, which is renamed "Reminder events" there, so no two controls share a name.
 6. Output submenu: radio list of outputs by full name, with "No output (silent)". The Vocaster output carries the suffix "warning: speech may be heard on calls or recordings". Choosing it opens the confirmation dialog (section 6.3).
 7. Test announcement. Plays only on the chosen output.
@@ -117,7 +120,7 @@ Rules:
 
 One window titled "AccessVocaster Settings", standard native window, opened from the menu. It is a single scrolling form with labelled group headings, not tabs, so a screen reader user meets everything in one linear order. It reflows at large text sizes and at a width of 320 points without horizontal scroll (1.4.10). All text uses system fonts and scales with system text size (1.4.4, 1.4.8). Text contrast is at least 7 to 1 and non-text 3 to 1, inherited from system colours (1.4.6, 1.4.11). Controls are at least 44 by 44 points when pointer use applies (2.5.5).
 
-Window behaviour: first focus lands on the window heading, then the first control. Tab and Shift+Tab move through controls in the order below. Escape or Command+W closes. There is no Save button: each change applies and persists at once, and changes are announced by the control's own VoiceOver value change (4.1.3). Focus ring is the system ring and is never removed (2.4.7, 2.4.13).
+Window behaviour: first focus lands on the window heading, then the first control. This rule applies to every window the app opens (Settings, Welcome, Help), so a screen reader user always hears the title first. Tab and Shift+Tab move through controls in the order below. Escape or Command+W closes. There is no Save button: each change applies and persists at once, and changes are announced by the control's own VoiceOver value change (4.1.3). Focus ring is the system ring and is never removed (2.4.7, 2.4.13).
 
 ### Order of groups and controls
 
@@ -137,14 +140,14 @@ Heading level 2 for each group.
    - Check box "Play tones".
    - Check box "Speak announcements".
 3. Group "What to announce"
-   - Check boxes, each with its own label: Mute and unmute, Gain, Microphone selection, Enhance, Auto Gain (experimental), Connection, Bluetooth, Muted reminder.
+   - Check boxes, each with its own label: Mute and unmute, Gain, Microphone selection, Enhance, Auto Gain (experimental), Phantom power (report only; the app never changes it), Connection, Bluetooth, Muted reminder.
    - Gain has two nested check boxes, Host gain and Guest gain, inside a group named "Gain announcements" (group role, so VoiceOver reads the group name on entry).
 4. Group "Muted reminder"
    - Check box "Repeat a tone while muted", off by default.
    - Stepper with text field "Interval in seconds", range 5 to 120, default 30. Text field accepts typing, so no drag-only action (2.5.7).
    - Check boxes "Host" and "Guest" for per-microphone reminders.
 5. Group "Keyboard shortcuts"
-   - Each hotkey starts unset (Q23). For each action: label, recorder field, "Clear" button. The recorder has the role "Shortcut recorder" and its value is the combination in words, for example "Shortcut recorder, Control Shift Command S", or "none" when unset. Record by focusing the field and pressing the combination; Escape cancels recording.
+   - Each hotkey starts unset (Q23). For each action: label, recorder field, "Clear" button. The recorder has the role "Shortcut recorder" and its value is the combination in words, for example "Shortcut recorder, Control Shift Command S", or "none" when unset. Recorder keyboard behaviour: Tab and Shift+Tab always leave the field and are never recorded, so it is never a keyboard trap (2.1.2). Return or Space starts recording. While recording, pressing a valid combination sets it; Escape cancels and keeps the old value. A refused combination (no modifier, Control with Option, a duplicate) is explained in text and the old value stays. Global hotkeys are suspended while recording.
 6. Group "Startup"
    - Check box "Launch at login". Its on or off state is the check box value only; there is no separate static text, so it is read once.
 7. Group "About"
