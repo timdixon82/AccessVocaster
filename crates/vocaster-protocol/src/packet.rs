@@ -286,7 +286,9 @@ mod tests {
         // The facts page lists four required reply checks (command, sequence,
         // size, error) and says padding is zero in a request. Padding is not
         // one of the required checks, so a non-zero value is accepted. This
-        // test records that intent; Jacob to confirm before it changes.
+        // test records that intent. Decision (conformance review of pull
+        // request 5, decision 1): padding stays unchecked and no new check
+        // is added, so a harmless firmware difference is never a refusal.
         let req = Request::session_start_1(1);
         let mut r = reply(0, 0, 1, 0, &[]);
         r[12] = 1;

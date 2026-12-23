@@ -52,9 +52,17 @@ if [ -d crates/accessvocaster-core ]; then
   if ! command -v cargo >/dev/null 2>&1; then
     echo "SKIP: cargo not found, core dependency check not run."
   else
-    deps=$(cargo tree -p accessvocaster-core -e normal --prefix none 2>/dev/null \
-      | awk '{print $1}' | sort -u | grep -v -e '^accessvocaster-core$' -e '^vocaster-protocol$')
-    if [ -n "$deps" ]; then
+    if ! tree=$(cargo tree -p accessvocaster-core -e normal --prefix none); then
+      echo "FAIL: cargo tree failed, core dependency check could not run."
+      status=1
+      tree=""
+      tree_failed=1
+    fi
+    deps=$(printf '%s\n' "$tree" | awk 'NF {print $1}' | sort -u \
+      | grep -v -e '^accessvocaster-core$' -e '^vocaster-protocol$')
+    if [ "${tree_failed:-0}" -eq 1 ]; then
+      :
+    elif [ -n "$deps" ]; then
       echo "FAIL: accessvocaster-core has dependencies beyond vocaster-protocol:"
       echo "$deps"
       status=1

@@ -20,6 +20,8 @@ It can read: Host and Guest mute, microphone gain, Enhance, Auto Gain, phantom p
 | Windows | Not available. No Windows result yet. |
 | Linux | Not supported |
 
+On untested firmware the app reads only the fields confirmed on hardware: Host mute, gain, Enhance and microphone selection.
+
 ## Honest limits
 
 - Host mute, gain and Enhance have been confirmed by a physical change on the device. Guest mute is read but its press has not been tested.
