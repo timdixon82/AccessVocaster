@@ -14,7 +14,7 @@ Accessible Mac and Windows companion apps for the Focusrite Vocaster Two. They a
 - Repository: public from the start (Q2 B). Do not commit the vendor register map or diagnostics until the review clears redistribution.
 - Delivery: harden and package Mac first, then Windows (Q5 A).
 - Windows testing: Windows VM on the Mac, USB passthrough (Q4).
-- Architecture: native core versus current Swift, Python and C stack is open (Q6, unanswered).
+- Architecture: native core versus current Swift, Python and C stack is Jacob decides (Q6 A).
 
 ## Out of scope
 
