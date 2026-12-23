@@ -10,3 +10,8 @@ Q11 Windows VM tool and Windows licence: A you choose and supply, B I propose op
 
 Q12 Bundle identifier: A neutral one tied to the project name (recommended), B other.
 Q13 README and DESIGN.md say "the author" and drop the MacBook model and your name: A yes (recommended), B no.
+
+Q14 Brand: A native unbranded UI (recommended), B supply a brand file.
+Q15 Repeating muted reminder tone 220 ms (mute/unmute cues stay under 200 ms): A yes (recommended), B cap at 200 ms.
+Q16 Spoken word for unmuted state: A "live" (recommended, not misheard), B "unmuted".
+Q17 Default hotkeys Control+Shift+Command+S (Mac), Ctrl+Alt+Shift+S (Windows): A accept (recommended), B you supply your JAWS-safe choice.
