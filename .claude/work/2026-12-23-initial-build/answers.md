@@ -15,3 +15,4 @@ Q21 A.
 Q22 A.
 Q23 A (hotkeys user-set, unset by default).
 Q24 A (redacted). Q25 A (Sean fixes CI on feature/initial-import; Jed reviews workflow changes).
+Q27 (Tim, unprompted): do not tie the app to a specific firmware version. Replace the hard firmware lock with a documented "tested with" firmware list. Needs Jacob and Jed to amend architecture.md and security-review.md, and Sean to change the Rust crate (step 1 was started with the lock).
