@@ -48,7 +48,7 @@ enum WindowText {
 
 /// A plain window of headings, paragraphs and buttons. The heading is first,
 /// focus lands on the default button or Close, and Escape closes.
-final class InfoWindowController: NSWindowController {
+final class InfoWindowController: NSWindowController, NSWindowDelegate {
     struct Button {
         var title: String
         var isDefault = false
@@ -58,6 +58,8 @@ final class InfoWindowController: NSWindowController {
     private(set) var heading: HeadingField!
     private(set) var buttons: [NSButton] = []
     private var handlers: [() -> Void] = []
+    /// Runs when the window closes, so the caller can put focus back where it was.
+    var onClose: (() -> Void)?
 
     init(title: String, sections: [(String?, String)], buttons specs: [Button]) {
         let window = ClosableWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 420),
@@ -66,6 +68,7 @@ final class InfoWindowController: NSWindowController {
         window.minSize = NSSize(width: 320, height: 240)
         window.isReleasedWhenClosed = false
         super.init(window: window)
+        window.delegate = self
 
         let stack = NSStackView()
         stack.orientation = .vertical
@@ -112,6 +115,12 @@ final class InfoWindowController: NSWindowController {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    func windowWillClose(_ notification: Notification) {
+        let handler = onClose
+        onClose = nil
+        handler?()
+    }
 
     @objc private func pressed(_ sender: NSButton) {
         let handler = handlers[sender.tag]

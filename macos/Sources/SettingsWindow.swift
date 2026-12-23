@@ -70,7 +70,7 @@ enum SettingsText {
 /// One scrolling form, groups in the order of design.md section 5. Every
 /// control has an explicit accessible label. Each change applies and persists
 /// at once through the settings hub; there is no Save button.
-final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
+final class SettingsWindowController: NSWindowController, NSTextFieldDelegate, NSWindowDelegate {
     private let hub: SettingsHub
     private let actions: SettingsActions
     private let loginItem: LoginItem
@@ -80,6 +80,8 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
     /// test, and a screen reader, sees.
     private(set) var focusOrder: [NSView] = []
     private(set) var headings: [HeadingField] = []
+    /// The window title. Focus starts here (design.md section 5), then the first control.
+    private(set) var titleHeading: HeadingField!
 
     private let outputPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let silentNote = makeText(SettingsText.silentNote, secondary: true)
@@ -109,6 +111,7 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         window.minSize = NSSize(width: 320, height: 300)
         window.isReleasedWhenClosed = false
         super.init(window: window)
+        window.delegate = self
         build(version: version)
         hub.observe { [weak self] _ in self?.refresh() }
         refresh()
@@ -158,6 +161,8 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         let title = HeadingField(SettingsText.windowTitle, level: 1)
+        title.takesFocus = true
+        titleHeading = title
         add(title)
 
         // 1. Output. Focus order: pop-up, warning (static, in reading order), test button.
@@ -182,7 +187,11 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
                                       (speechVolume, SettingsText.speechVolume, "speech_volume", 21),
                                       (toneVolume, SettingsText.toneVolume, "tone_volume", 21)] {
             slider(s, label: label, id: id, ticks: ticks)
-            add(makeText(label))
+            let caption = makeText(label)
+            // The slider's own title is this text; it is not read a second time.
+            s.setAccessibilityTitleUIElement(caption)
+            caption.setAccessibilityElement(false)
+            add(caption)
             add(s)
         }
         add(checkbox(SettingsText.playTones, id: "tones"))
@@ -202,6 +211,8 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         add(heading(SettingsText.reminderHeading))
         add(checkbox(SettingsText.repeatTone, id: "reminder_on"))
         let intervalLabel = makeText(SettingsText.interval)
+        intervalLabel.setAccessibilityElement(false)
+        intervalField.setAccessibilityTitleUIElement(intervalLabel)
         add(intervalLabel)
         intervalField.delegate = self
         focusable(intervalField, label: SettingsText.interval, id: "reminder_seconds")
@@ -209,7 +220,7 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         stepper.maxValue = 120
         stepper.increment = 1
         stepper.valueWraps = false
-        focusable(stepper, label: SettingsText.intervalStepper, id: "reminder_stepper", in: false)
+        focusable(stepper, label: SettingsText.intervalStepper, id: "reminder_stepper")
         add(NSStackView(views: [intervalField, stepper]))
         add(makeGroup(SettingsText.reminderMics, [checkbox("Host", id: "reminder_host"), checkbox("Guest", id: "reminder_guest")]))
 
@@ -219,7 +230,7 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
             add(makeText(action.label))
             let recorder = ShortcutRecorder(label: "\(action.label) shortcut")
             recorder.onCapture = { [weak self] combo in self?.record(combo, for: action) }
-            recorder.onClear = { [weak self] in self?.clear(action) }
+            recorder.onClear = { [weak self] in self?.clear(action, announce: false) }
             recorder.onProblem = { [weak self] message in self?.say(message) }
             recorder.onRecordingChanged = { [weak self] on in self?.actions.recordingChanged(on) }
             recorders.append(recorder)
@@ -232,7 +243,7 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         // 6. Startup. The check box value is the only statement of the state.
         add(heading(SettingsText.startupHeading))
         focusable(loginCheck, label: LoginItemText.label, id: "launch_at_login")
-        loginCheck.allowsMixedState = true
+        loginCheck.allowsMixedState = false
         add(loginCheck)
         add(loginHelp)
 
@@ -247,7 +258,9 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         add(privacy)
 
         // The status line is last in reading order, and announced when it changes.
+        // Empty, it is not an element at all.
         statusLine.setAccessibilityRole(.staticText)
+        statusLine.setAccessibilityElement(false)
         add(statusLine)
 
         let scroll = NSScrollView()
@@ -269,9 +282,11 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         ])
         // The key view loop is exactly the list above, in design order.
         window.autorecalculatesKeyViewLoop = false
-        for (a, b) in zip(focusOrder, focusOrder.dropFirst()) { a.nextKeyView = b }
-        focusOrder.last?.nextKeyView = focusOrder.first
-        window.initialFirstResponder = focusOrder.first
+        // The title heading comes first, then the controls, and the loop closes on the title.
+        let loop: [NSView] = [title] + focusOrder
+        for (a, b) in zip(loop, loop.dropFirst()) { a.nextKeyView = b }
+        loop.last?.nextKeyView = title
+        window.initialFirstResponder = title
     }
 
     // MARK: showing what the settings say
@@ -325,11 +340,14 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
 
     func refreshLoginItem() {
         let status = loginItem.status
-        loginCheck.state = status == .on ? .on : (status == .requiresApproval ? .mixed : .off)
+        // Requires approval is registered, so the box is on; the value in words says the rest.
+        loginCheck.state = status == .off ? .off : .on
         loginCheck.setAccessibilityValueDescription(LoginItemText.value(status))
         let help = LoginItemText.help(status)
+        loginCheck.setAccessibilityHelp(help)
         loginHelp.stringValue = help ?? ""
         loginHelp.setAccessibilityLabel(help)
+        loginHelp.setAccessibilityElement(help?.isEmpty == false)
         loginHelp.isHidden = help == nil
     }
 
@@ -338,9 +356,10 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
     private func setStatusLine(_ text: String, announce: Bool) {
         statusLine.stringValue = text
         statusLine.setAccessibilityLabel(text)
+        statusLine.setAccessibilityElement(!text.isEmpty)
         guard announce, !text.isEmpty else { return }
-        NSAccessibility.post(element: statusLine, notification: .announcementRequested,
-                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        NSAccessibility.post(element: window ?? statusLine, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
     /// Text shown in the window and announced without moving focus (4.1.3).
@@ -401,11 +420,28 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         let others = hub.settings.hotkeys.enumerated().filter { $0.offset != action.rawValue }.compactMap { $0.element }
         if others.contains(combo) { say(RecorderText.conflict); return }
         if hub.set(action.key, combo.encoded) != 0 { say(RecorderText.refused); return }
-        say("\(action.label) shortcut set to \(HotkeyText.words(combo)).")
+        // The recorder's own value change is spoken; the line shows the same in text.
+        setStatusLine("\(action.label) shortcut set to \(HotkeyText.words(combo)).", announce: false)
     }
 
-    private func clear(_ action: HotkeyAction) {
-        if hub.set(action.key, 0) == 0 { say("\(action.label) shortcut cleared.") }
+    /// From the Clear button the line is announced. From the recorder its own
+    /// value change is spoken, so the line is text only.
+    private func clear(_ action: HotkeyAction, announce: Bool = true) {
+        guard hub.set(action.key, 0) == 0 else { return }
+        setStatusLine("\(action.label) shortcut cleared.", announce: announce)
+    }
+
+    // MARK: window events
+
+    /// Listening must never outlive the window or its key status, or the
+    /// global hotkeys stay switched off.
+    func windowDidResignKey(_ notification: Notification) { recorders.forEach { $0.stopRecording() } }
+    func windowWillClose(_ notification: Notification) { recorders.forEach { $0.stopRecording() } }
+
+    /// After Help or Privacy closes, focus returns to the button that opened it.
+    func returnFocus(toID id: String) {
+        window?.makeKeyAndOrderFront(nil)
+        if let control = control(id: id) { window?.makeFirstResponder(control) }
     }
 
     /// "Choose output" in the welcome window lands here.

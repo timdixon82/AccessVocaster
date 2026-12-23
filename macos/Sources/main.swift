@@ -24,8 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
     private var settingsWindow: SettingsWindowController?
     private var infoWindows: [InfoWindowController] = []
     private var silenced = false
-    private var firstRun = false
-    private var readyAfterTest = false
+    private var firstRun = FirstRun()
     private var testAnnouncementID: UInt64?
     private static let testText = "This is a test announcement."
     private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -95,11 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         let notifications = NSWorkspace.shared.notificationCenter
         notifications.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.bridge?.sleep() }
         notifications.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.bridge?.wake() }
-        if !hub.settings.welcomeSeen {
-            firstRun = true
-            hub.set("welcome_seen", true)
-            showWelcome()
-        }
+        if firstRun.launch(hub: hub) { showWelcome() }
     }
 
     /// Voice, rate, volumes and hotkeys follow the settings at once.
@@ -112,9 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
 
     /// After the first output is chosen, the test announcement is followed by "Ready." (design.md section 8).
     private func announcementFinished(_ id: UInt64) {
-        guard readyAfterTest, id == testAnnouncementID else { return }
-        readyAfterTest = false
-        player?.preview("Ready.")
+        if firstRun.announcementFinished(id, testID: testAnnouncementID) { player?.preview("Ready.") }
     }
 
     private func installMainMenu() {
@@ -150,7 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         case .noOutput, .outputLost: symbol = "speaker.slash"
         default: symbol = "mic.badge.ellipsis"
         }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(systemSymbolName: "mic", accessibilityDescription: label)
+        // The button carries the label; the image has none, so it is read once.
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage(systemSymbolName: "mic", accessibilityDescription: nil)
         image?.isTemplate = true
         statusItem.button?.image = image
         statusItem.button?.imagePosition = .imageOnly
@@ -231,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         case .chooseOutput: chooseOutput(box.device)
         case .testAnnouncement: bridge?.requestTestAnnouncement()
         case .openSettings: openSettings(atOutput: false)
-        case .openHelp: show(InfoWindowController.help())
+        case .openHelp: showWelcome()
         case .openAbout: show(InfoWindowController.about(version: version))
         case .quit: NSApp.terminate(nil)
         }
@@ -267,6 +261,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         controller.window?.makeKeyAndOrderFront(nil)
     }
 
+    /// Help and Privacy opened from Settings give focus back to their button on close.
+    private func showFromSettings(_ controller: InfoWindowController, button: String) {
+        controller.onClose = { [weak self] in self?.settingsWindow?.returnFocus(toID: button) }
+        show(controller)
+    }
+
     private func showWelcome() {
         show(InfoWindowController.welcome { [weak self] in self?.openSettings(atOutput: true) })
     }
@@ -284,8 +284,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
             actions.testVoice = { [weak self] in self?.player?.preview("This is a test of the voice.") }
             actions.recordingChanged = { [weak self] on in self?.hotkeys?.setSuspended(on) }
             actions.hotkeyFailures = { [weak self] in self?.hotkeys?.failed ?? [] }
-            actions.openHelp = { [weak self] in self?.show(InfoWindowController.help()) }
-            actions.openPrivacy = { [weak self] in self?.show(InfoWindowController.privacy()) }
+            actions.openHelp = { [weak self] in self?.showFromSettings(InfoWindowController.help(), button: "open_help") }
+            actions.openPrivacy = { [weak self] in self?.showFromSettings(InfoWindowController.privacy(), button: "open_privacy") }
             actions.voices = VoiceChoice.installed()
             settingsWindow = SettingsWindowController(hub: hub, actions: actions, loginItem: loginItem, version: version)
         }
@@ -313,11 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         outputs?.choose(device.uid)
         rebuildMenu()
         // First run: the test announcement, then "Ready." (design.md section 8).
-        if firstRun, outputs?.phase == .running {
-            firstRun = false
-            readyAfterTest = true
-            bridge?.requestTestAnnouncement()
-        }
+        if firstRun.outputChosen(running: outputs?.phase == .running) { bridge?.requestTestAnnouncement() }
     }
 
     /// Design section 8: the sheet that makes the user say yes to the

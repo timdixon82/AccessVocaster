@@ -5,6 +5,9 @@ import AppKit
 /// the accessible label either way. Level 1 for the window title, 2 for each group.
 final class HeadingField: NSTextField {
     private(set) var level = 2
+    /// The window title takes keyboard focus, so a window can start on its heading.
+    var takesFocus = false
+    override var acceptsFirstResponder: Bool { takesFocus }
 
     convenience init(_ text: String, level: Int = 2) {
         self.init(labelWithString: text)
@@ -26,6 +29,9 @@ final class HeadingField: NSTextField {
         return "heading"
     }
 
+    // shortcut: the SDK has no protocol method for the heading level, so the
+    // legacy attribute override is the only route. Replace when AppKit adds one.
+    @available(macOS, deprecated: 10.10, message: "no replacement for the heading level in the SDK")
     override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
         if attribute.rawValue == "AXHeadingLevel" { return level }
         return super.accessibilityAttributeValue(attribute)
@@ -49,6 +55,7 @@ func makeGroup(_ label: String, _ views: [NSView]) -> NSStackView {
     stack.alignment = .leading
     stack.spacing = 6
     stack.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 0)
+    stack.setAccessibilityElement(true)
     stack.setAccessibilityRole(.group)
     stack.setAccessibilityLabel(label)
     return stack
@@ -57,6 +64,7 @@ func makeGroup(_ label: String, _ views: [NSView]) -> NSStackView {
 /// What the recorder shows and says. All in words.
 enum RecorderText {
     static let roleDescription = "shortcut recorder"
+    static let help = "Press to record, Escape to cancel"
     static let recording = "recording, press a shortcut with Command, Control or Option, or Escape to cancel"
     static let needsModifier = "Shortcut not set. Include Command, Control or Option, so it is not a single key."
     static let screenReaderKeys = "Shortcut not set. Control and Option together are the VoiceOver keys."
@@ -86,6 +94,7 @@ final class ShortcutRecorder: NSView {
     var onRecordingChanged: ((Bool) -> Void)?
     private(set) var recording = false { didSet { refreshAccessibility(); needsDisplay = true } }
     private let name: String
+    private var spoken = ""
     private let text = NSTextField(labelWithString: "")
 
     init(label: String) {
@@ -107,7 +116,11 @@ final class ShortcutRecorder: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(label)
-        refreshAccessibility()
+        setAccessibilityHelp(RecorderText.help)
+        spoken = valueWords
+        text.stringValue = spoken
+        setAccessibilityRoleDescription(RecorderText.roleDescription)
+        setAccessibilityValue(spoken)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -117,7 +130,9 @@ final class ShortcutRecorder: NSView {
     private func refreshAccessibility() {
         let words = valueWords
         text.stringValue = words
-        setAccessibilityRoleDescription(RecorderText.roleDescription)
+        // Only a change of the words is posted, so a refresh says nothing.
+        guard words != spoken else { return }
+        spoken = words
         setAccessibilityValue(words)
         NSAccessibility.post(element: self, notification: .valueChanged)
     }
@@ -131,8 +146,7 @@ final class ShortcutRecorder: NSView {
     override var acceptsFirstResponder: Bool { true }
 
     override func becomeFirstResponder() -> Bool {
-        recording = true
-        onRecordingChanged?(true)
+        startRecording()
         return true
     }
 
@@ -141,15 +155,24 @@ final class ShortcutRecorder: NSView {
         return true
     }
 
-    /// Press from a screen reader: focus the field, which starts recording.
+    /// Start listening. Focus may already be here (after Escape), so this
+    /// does not wait for the field to become first responder.
+    func startRecording() {
+        guard !recording else { return }
+        recording = true
+        onRecordingChanged?(true)
+    }
+
+    /// Press from a screen reader: focus the field and listen.
     override func accessibilityPerformPress() -> Bool {
         window?.makeFirstResponder(self)
+        startRecording()
         return true
     }
 
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(self) }
 
-    private func stopRecording() {
+    func stopRecording() {
         guard recording else { return }
         recording = false
         onRecordingChanged?(false)
@@ -164,17 +187,29 @@ final class ShortcutRecorder: NSView {
         return mods
     }
 
-    /// Command combinations arrive here first, before the menu or the window can use them.
+    /// Combinations with Command, Control or Option arrive here first, before
+    /// the menu or the window can use them. Tab always passes through, and
+    /// plain keys fall to keyDown.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard recording, event.type == .keyDown else { return false }
+        guard recording, event.type == .keyDown, event.keyCode != 48 else { return false }
+        let mods = ShortcutRecorder.mods(from: event.modifierFlags.intersection(.deviceIndependentFlagsMask))
+        guard mods & (HotkeyCombo.command | HotkeyCombo.control | HotkeyCombo.option) != 0 else { return false }
         handle(code: event.keyCode, flags: event.modifierFlags)
         return true
     }
 
     override func keyDown(with event: NSEvent) {
-        guard recording else { super.keyDown(with: event); return }
+        guard recording else {
+            // Return and Space listen again after Escape or a capture.
+            if ShortcutRecorder.startKeys.contains(event.keyCode),
+               event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty { startRecording() } else { super.keyDown(with: event) }
+            return
+        }
         handle(code: event.keyCode, flags: event.modifierFlags, event: event)
     }
+
+    /// Return, keypad Enter and Space.
+    static let startKeys: Set<UInt16> = [36, 76, 49]
 
     /// The decision for one key press. Separate from the event so tests can call it.
     func handle(code: UInt16, flags: NSEvent.ModifierFlags, event: NSEvent? = nil) {
@@ -191,6 +226,7 @@ final class ShortcutRecorder: NSView {
             let candidate = HotkeyCombo(code: code, mods: mods)
             if let problem = candidate.problem { onProblem?(RecorderText.message(for: problem)); return }
             onCapture?(candidate)
+            stopRecording()
         }
     }
 }

@@ -31,7 +31,7 @@ for bad in 'synth.speak(utterance)' 'NSSpeechSynthesizer()' 'NSSound.beep()' 'NS
            'AVAudioPlayer(contentsOf: u)' 'kAudioHardwarePropertyDefaultOutputDevice' 'let e = AVAudioEngine()' 'run("/usr/bin/say")' \
            'run("/usr/bin/env", ["say"])' 'let p = "/bin/say"' 'AudioServicesCreateSystemSoundID(u, &i)' \
            'let p = Process()' 'let t = NSTask()' 'AVPlayer(url: u)' 'speak (utterance)' \
-           'CGEvent.tapCreate(); let t = CGEventTap' 'NSEvent.addGlobalMonitorForEvents(matching: m)' 'AXIsProcessTrusted()' \
+           'CGEvent.tapCreate(tap: .cghidEventTap)' 'let t = CGEventTap' 'NSEvent.addGlobalMonitorForEvents(matching: m)' 'AXIsProcessTrusted()' \
            'SMLoginItemSetEnabled(id, true)' 'let p = "~/Library/LaunchAgents/x.plist"' 'SMAppService.agent(plistName: p)'; do
   mk "$work/bad"
   printf '%s\n' "$bad" > "$work/bad/macos/Sources/B.swift"

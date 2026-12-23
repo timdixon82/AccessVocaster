@@ -56,7 +56,7 @@ SAY='bin/say|["'"'"']say["'"'"']'
 scan "say only in SpeechRenderers.swift" "$SAY" '^macos/Sources/SpeechRenderers.swift:'
 scan "processes only started in SpeechRenderers.swift" '\bProcess[[:space:]]*\(|\bNSTask\b|posix_spawn' '^macos/Sources/SpeechRenderers.swift:'
 
-scan "no API that needs the Accessibility or Input Monitoring permission" 'CGEventTap|addGlobalMonitorForEvents|IOHIDManager|IOHIDRequestAccess|AXIsProcessTrusted|AXUIElement|CGRequestListenEventAccess'
+scan "no API that needs the Accessibility or Input Monitoring permission" 'CGEventTap|CGEvent\.tapCreate|addGlobalMonitorForEvents|IOHIDManager|IOHIDRequestAccess|AXIsProcessTrusted|AXUIElement|CGRequestListenEventAccess'
 scan "login item only through SMAppService.mainApp" 'SMLoginItemSetEnabled|LSSharedFileList|LaunchAgents|SMAppService\.(loginItem|agent|daemon)'
 
 # In the one file that runs say, the output must go to a file.

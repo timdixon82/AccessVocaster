@@ -197,6 +197,12 @@ func runStep4cTests() {
         LegacyOutputKey.migrate(defaults: defaults, hub: hub)
         same(writes.count, 1, "an existing core choice is not overwritten")
         same(defaults.string(forKey: LegacyOutputKey.key), nil, "the stale key is deleted too")
+        // A refusal by the core keeps the old key for the next launch.
+        let refusing = SettingsHub(read: { "{\"output_uid\":\"\"}" }, write: { _ in 3 })
+        refusing.reload()
+        defaults.set("keep-me", forKey: LegacyOutputKey.key)
+        LegacyOutputKey.migrate(defaults: defaults, hub: refusing)
+        same(defaults.string(forKey: LegacyOutputKey.key), "keep-me", "the old key stays when the core refuses the copy")
         let main = (try? String(contentsOfFile: "macos/Sources/main.swift", encoding: .utf8)) ?? ""
         check(!main.isEmpty && !main.contains("UserDefaults.standard.set") && !main.contains("UserDefaults.standard.removeObject"), "no code writes the output to preferences any more")
     }
@@ -316,7 +322,7 @@ func runStep4cTests() {
             "Voice", "Test voice", "Speech rate", "Speech volume", "Tone volume", "Play tones", "Speak announcements",
             "Mute and unmute", "Gain", "Host gain", "Guest gain", "Microphone selection", "Enhance", "Phantom power", "Auto Gain (experimental)",
             "Connection", "Bluetooth", "Reminder events",
-            "Repeat a tone while muted", "Interval in seconds", "Host", "Guest",
+            "Repeat a tone while muted", "Interval in seconds", "Interval in seconds, stepper", "Host", "Guest",
             "Speak status shortcut", "Clear Speak status shortcut", "Reminder while muted, on or off shortcut", "Clear Reminder while muted, on or off shortcut",
             "Silence announcements for now shortcut", "Clear Silence announcements for now shortcut",
             "Launch at login", "Open help", "Open privacy notice",
@@ -326,7 +332,12 @@ func runStep4cTests() {
         same(w.headings.map { $0.stringValue }, ["Output", "Voice and volume", "What to announce", "Muted reminder", "Keyboard shortcuts", "Startup", "About"], "seven groups, in order")
         check(w.headings.allSatisfy { $0.level == 2 && $0.accessibilityLabel() == $0.stringValue }, "each group heading is level 2 with its text as label")
         check(w.headings.allSatisfy { $0.accessibilityRoleDescription() == "heading" || $0.accessibilityRole()?.rawValue == "AXHeading" }, "each heading says it is a heading")
-        check(w.window?.initialFirstResponder === w.focusOrder.first, "focus starts at the first control")
+        check(w.window?.initialFirstResponder === w.titleHeading && w.titleHeading.acceptsFirstResponder, "focus starts on the window heading")
+        check(w.titleHeading.nextKeyView === w.focusOrder.first && w.focusOrder.last?.nextKeyView === w.titleHeading, "the heading is the first stop of the loop, then the first control")
+        check(w.control(id: "reminder_stepper") != nil && w.focusOrder.contains { $0 === w.control(id: "reminder_stepper") }, "the interval stepper is in the Tab loop")
+        let rateSliderControl = w.control(id: "rate_percent") as! NSSlider
+        check(rateSliderControl.accessibilityTitleUIElement() != nil, "a slider names its label as its title")
+        check(w.statusText.isEmpty && !(w.window?.contentView?.subviews.isEmpty ?? true), "the status line starts empty")
         check(w.focusOrder[0].nextKeyView === w.focusOrder[1], "the key view loop follows the list")
 
         let popup = w.control(id: "output") as! NSPopUpButton
@@ -350,6 +361,7 @@ func runStep4cTests() {
         let gainGroup = w.control(id: "announce_gain_host")!.superview as? NSStackView
         same(gainGroup?.accessibilityLabel(), "Gain announcements", "Host gain and Guest gain sit in a group named Gain announcements")
         same(gainGroup?.accessibilityRole(), .group, "the gain group has the group role")
+        check(gainGroup?.isAccessibilityElement() == true, "the gain group is an accessibility element, so its name is announced")
         let rate = w.control(id: "rate_percent") as! NSSlider
         same(rate.accessibilityValueDescription(), "100 percent", "the rate slider reads as a percentage")
         rate.integerValue = 150; _ = rate.sendAction(rate.action, to: rate.target)
@@ -387,9 +399,35 @@ func runStep4cTests() {
         same(rec.accessibilityValue() as? String, "none", "Delete clears the shortcut")
         rec.handle(code: 48, flags: [])
         same(hub.settings.hotkeys[0], nil, "Tab is never recorded")
+        same(rec.accessibilityHelp(), "Press to record, Escape to cancel", "the recorder says how to use it")
+        func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
+            NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                             characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: code)!
+        }
+        _ = rec.becomeFirstResponder()
+        check(!rec.performKeyEquivalent(with: key(48)) && !rec.performKeyEquivalent(with: key(48, .shift)), "Tab and Shift+Tab pass through while recording")
+        check(!rec.performKeyEquivalent(with: key(0)), "a plain key is left to keyDown")
+        check(rec.performKeyEquivalent(with: key(1, .command)), "a Command combination is taken")
+        check(!rec.recording && hub.settings.hotkeys[0] != nil, "a capture records and then stops listening")
+        rec.handle(code: 51, flags: [])
+        let before = recordingStates.count
+        rec.keyDown(with: key(36))
+        check(rec.recording, "Return starts recording again")
+        rec.handle(code: 53, flags: [])
+        check(!rec.recording, "Escape stops it")
+        rec.keyDown(with: key(49))
+        check(rec.recording, "Space starts recording again, even with focus already here")
+        w.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        check(!rec.recording && recordingStates.last == false, "losing key status stops recording and frees the hotkeys")
+        rec.startRecording()
+        w.windowWillClose(Notification(name: NSWindow.willCloseNotification))
+        check(!rec.recording, "closing the window stops recording")
+        check(recordingStates.count > before, "each change of listening was reported")
+        recordingStates = []
         _ = rec.becomeFirstResponder()
         same(rec.accessibilityValue() as? String, RecorderText.recording, "while recording the value says so")
         check(recordingStates == [true], "global hotkeys are switched off while the recorder listens")
+        check(rec.accessibilityRoleDescription() == "shortcut recorder", "the role words stay")
         rec.handle(code: 53, flags: [])
         check(recordingStates == [true, false] && (rec.accessibilityValue() as? String) == "none", "Escape cancels recording")
         rec.unavailable = true
@@ -402,7 +440,8 @@ func runStep4cTests() {
         same(box.accessibilityValueDescription(), "on", "and the value follows the real status")
         login.status = .requiresApproval; w.refreshLoginItem()
         same(box.accessibilityValueDescription(), "requires approval", "the approval state is in the value")
-        same(box.state, .mixed, "and the box shows a mixed state")
+        same(box.state, .on, "and the box is on, with no mixed state")
+        check(!box.allowsMixedState && box.accessibilityHelp()?.isEmpty == false, "the approval route is the box's help text")
         login.status = .on; w.refreshLoginItem()
         login.fail = true
         box.state = .off; _ = box.sendAction(box.action, to: box.target)
@@ -424,6 +463,12 @@ func runStep4cTests() {
         check(WindowText.welcomeParagraphs[2].contains("not made or endorsed by Focusrite"), "the independence statement")
         w.buttons[0].performClick(nil)
         same(chose, 1, "Choose output runs its action")
+        var closed = 0
+        let h = InfoWindowController.help()
+        h.onClose = { closed += 1 }
+        h.windowWillClose(Notification(name: NSWindow.willCloseNotification))
+        h.windowWillClose(Notification(name: NSWindow.willCloseNotification))
+        same(closed, 1, "closing Help runs the close action once, to give focus back")
         let help = WindowText.helpSections.map { $0.1 }.joined(separator: " ")
         check(help.contains("never changes a setting on the device"), "help: reads state, never changes a setting")
         check(help.contains("never says connected or paired") && help.contains("headphone level dials are not reported"), "help: Bluetooth and dial limits")
@@ -431,5 +476,23 @@ func runStep4cTests() {
         check(help.contains("Control and Option together are refused"), "help: the VoiceOver keys")
         let everything = WindowText.welcomeParagraphs + WindowText.privacyParagraphs + [help, WindowText.aboutBody(version: "0.1.0")]
         check(!everything.joined().contains("\u{2014}"), "no em dashes in the text")
+    }
+
+    do {
+        // First run: the welcome once, then the test announcement and "Ready." after the first output.
+        let (hub, b, _) = realHub("firstrun")
+        var run = FirstRun()
+        check(run.launch(hub: hub), "a first launch opens the welcome")
+        check(hub.settings.welcomeSeen, "and stores the seen flag at once")
+        check(!run.outputChosen(running: false), "an output that did not start plays no test")
+        check(run.outputChosen(running: true), "the first output that runs plays the test announcement")
+        check(!run.outputChosen(running: true), "a second choice does not")
+        check(!run.announcementFinished(8, testID: 7), "another announcement does not trigger Ready")
+        check(run.announcementFinished(7, testID: 7), "the test announcement finishing triggers Ready")
+        check(!run.announcementFinished(7, testID: 7), "Ready plays once")
+        var again = FirstRun()
+        check(!again.launch(hub: hub), "a second launch opens no welcome")
+        check(!again.outputChosen(running: true), "and plays no first-run test")
+        b.shutdown()
     }
 }

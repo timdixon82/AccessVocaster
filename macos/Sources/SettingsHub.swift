@@ -59,11 +59,13 @@ enum LegacyOutputKey {
         return old?.isEmpty == false ? old : nil
     }
 
-    /// After the core started: move the old value in if the core has none,
-    /// and delete the old key in every case.
+    /// After the core started: move the old value in if the core has none.
+    /// The old key goes only when it is empty, the core already has a choice,
+    /// or the core accepted the copy. A refusal keeps it for the next launch.
     static func migrate(defaults: UserDefaults, hub: SettingsHub) {
         guard let old = defaults.string(forKey: key) else { return }
-        defer { defaults.removeObject(forKey: key) }
-        if !old.isEmpty, hub.settings.outputUID.isEmpty { hub.set("output_uid", old) }
+        if old.isEmpty || !hub.settings.outputUID.isEmpty || hub.set("output_uid", old) == 0 {
+            defaults.removeObject(forKey: key)
+        }
     }
 }
