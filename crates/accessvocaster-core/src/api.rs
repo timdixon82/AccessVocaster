@@ -16,6 +16,9 @@ use vocaster_protocol::{Field, FirmwareId, Mic, Snapshot};
 /// with nothing, the state is treated as unknown.
 const WATCHDOG_MS: u64 = 3_000;
 
+/// The Vocaster Hub conflict text is spoken once, then at most this often.
+const BUSY_REPEAT_MS: u64 = 300_000;
+
 /// Fault codes the reader reports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaultCode {
@@ -41,8 +44,6 @@ pub enum ReaderMessage {
     Snapshot {
         /// Bounded firmware identity.
         firmware: FirmwareId,
-        /// True when the firmware is on the tested list.
-        tested: bool,
         /// The fields.
         snapshot: Snapshot,
     },
@@ -75,6 +76,7 @@ pub struct Core {
     asleep: bool,
     silent: bool,
     last_message_ms: Option<u64>,
+    last_busy_spoken_ms: Option<u64>,
 }
 
 impl Core {
@@ -94,6 +96,7 @@ impl Core {
             asleep: false,
             silent: false,
             last_message_ms: None,
+            last_busy_spoken_ms: None,
         }
     }
 
@@ -108,24 +111,17 @@ impl Core {
         let prev = self.state;
         let next = match msg {
             ReaderMessage::Heartbeat | ReaderMessage::Fault(FaultCode::Untested) => prev,
-            ReaderMessage::Snapshot {
-                firmware,
-                tested,
-                snapshot,
-            } => {
-                let notice_due = self.notices.observe(&firmware, tested);
+            ReaderMessage::Snapshot { firmware, snapshot } => {
+                // The core derives "tested" itself from the identity and
+                // never trusts a flag from the reader.
+                self.notices.observe(&firmware);
                 let next = State {
                     link: Link::Connected,
                     snapshot,
                     busy: false,
                 };
                 self.apply(next);
-                if notice_due
-                    && self.can_announce()
-                    && let Some(a) = notice_announcement(notice::text(&firmware), &self.settings)
-                {
-                    self.queue.push(a);
-                }
+                self.queue_notice_if_due();
                 return;
             }
             ReaderMessage::Fault(FaultCode::NotFound) => State::DISCONNECTED,
@@ -150,6 +146,7 @@ impl Core {
             OutputState::Lost if self.output_ok => {
                 self.output_ok = false;
                 self.queue.clear();
+                self.notices.dropped();
                 self.pending_gain = [None; 2];
                 self.pending_bt_volume = None;
                 self.sync_reminders();
@@ -167,6 +164,7 @@ impl Core {
     pub fn on_sleep(&mut self) {
         self.asleep = true;
         self.queue.clear();
+        self.notices.dropped();
         self.pending_gain = [None; 2];
         self.pending_bt_volume = None;
         self.sync_reminders();
@@ -211,6 +209,13 @@ impl Core {
                 self.push_event(Event::BluetoothVolume(v));
             }
         }
+        if let Some(id) = self.notices.in_flight_id()
+            && !self.queue.holds(id)
+        {
+            // Dropped from the queue without being spoken: still pending.
+            self.notices.dropped();
+        }
+        self.queue_notice_if_due();
         let interval = u64::from(self.settings.reminder_seconds) * 1_000;
         let suspended = self.queue.is_busy();
         for mic in self.reminders.take_due(now, interval, suspended) {
@@ -230,6 +235,21 @@ impl Core {
     /// The front end finished or abandoned an announcement.
     pub fn announcement_done(&mut self, id: u64) {
         self.queue.done(id);
+        self.notices.done(id);
+    }
+
+    /// The supervisor started a new reader after the old one failed. Raises
+    /// "Reader restarted" once, and every field is unknown until the new
+    /// reader reports. Not called on wake: a normal reconnect is silent.
+    pub fn on_reader_restarted(&mut self) {
+        self.silent = false;
+        self.last_message_ms = Some(self.clock.now_ms());
+        let unknown = State {
+            snapshot: Snapshot::UNKNOWN,
+            ..self.state
+        };
+        self.apply(unknown);
+        self.raise(Event::ReaderRestarted);
     }
 
     /// Plain text for the menu and the on-demand status command.
@@ -286,6 +306,21 @@ impl Core {
         Ok(())
     }
 
+    /// Queue the untested-firmware notice if it is due and can be heard.
+    /// It counts as seen only when the front end reports it done.
+    fn queue_notice_if_due(&mut self) {
+        if !self.can_announce() {
+            return;
+        }
+        let Some(id) = self.notices.due().cloned() else {
+            return;
+        };
+        if let Some(a) = notice_announcement(notice::text(&id), &self.settings) {
+            let ann = self.queue.push(a);
+            self.notices.queued(ann, id);
+        }
+    }
+
     fn can_announce(&self) -> bool {
         self.output_ok && !self.asleep
     }
@@ -323,6 +358,15 @@ impl Core {
             Event::BluetoothVolume(v) => {
                 if self.settings.announce_bluetooth {
                     self.pending_bt_volume = Some((v, now + GAIN_SETTLE_MS));
+                }
+            }
+            Event::Busy => {
+                let due = self
+                    .last_busy_spoken_ms
+                    .is_none_or(|t| now.saturating_sub(t) >= BUSY_REPEAT_MS);
+                if due {
+                    self.last_busy_spoken_ms = Some(now);
+                    self.push_event(Event::Busy);
                 }
             }
             e => self.push_event(e),

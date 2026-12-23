@@ -2,6 +2,8 @@
 # section 5. Run with: cargo deny --locked check
 
 [graph]
+# Check the optional rusb dependency too, so its tree is under the bans.
+all-features = true
 # The reader and protocol crates target macOS and Windows; Linux is for CI.
 targets = [
     "aarch64-apple-darwin",

@@ -14,6 +14,11 @@ Cross-cutting learnings flow to both this wiki and the global wiki at the time t
 - `code-review.md`: Jed's OWASP-mapped penetration test and code review for this project.
 - `release-process.md`: this project's branching model, pull-request flow, merge gate, and release steps.
 
+## Protocol and testing
+
+- `reader-protocol.md`: the JSON line contract between the reader program and the core, version 1.
+- `evidence/hardware-test-guide.md`: Tim's keyboard and VoiceOver guide for the hardware test script.
+
 ## Design
 
 - `design-brief.md`: this project's design brief, filled in before design work starts.

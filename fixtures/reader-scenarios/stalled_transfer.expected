@@ -1,0 +1,5 @@
+{"v":1,"t":32,"kind":"snapshot","firmware":"1769","fields":{"mute_host":false,"mute_guest":false,"gain_host":40,"gain_guest":40,"enhance_host":false,"enhance_guest":false,"auto_active_host":false,"auto_active_guest":false,"auto_result_host":false,"auto_result_guest":false,"phantom_host":false,"phantom_guest":false,"selection":"host","bt_power":true,"bt_volume":12}}
+{"v":1,"t":2001,"kind":"fault","code":"timeout"}
+{"v":1,"t":3033,"kind":"snapshot","firmware":"1769","fields":{"mute_host":false,"mute_guest":false,"gain_host":40,"gain_guest":40,"enhance_host":false,"enhance_guest":false,"auto_active_host":false,"auto_active_guest":false,"auto_result_host":false,"auto_result_guest":false,"phantom_host":false,"phantom_guest":false,"selection":"host","bt_power":true,"bt_volume":12}}
+{"v":1,"t":4033,"kind":"heartbeat"}
+{"v":1,"t":5033,"kind":"heartbeat"}

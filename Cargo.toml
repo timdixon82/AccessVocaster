@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/vocaster-protocol", "crates/accessvocaster-core"]
+members = [
+    "crates/vocaster-protocol",
+    "crates/vocaster-transport",
+    "crates/accessvocaster-core",
+    "crates/vocaster-reader",
+]
 
 [workspace.package]
 version = "0.1.0"

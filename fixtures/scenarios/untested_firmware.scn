@@ -1,5 +1,5 @@
 # Untested firmware: only confirmed fields (Host mute, gain, Enhance,
 # selection) are known. The notice is spoken once.
-0 snapshot fw=1770 tested=0 mute=1,x gain=20,20 enhance=0,0 selection=host
-1000 snapshot fw=1770 tested=0 mute=1,x gain=20,20 enhance=0,0 selection=host
-2000 snapshot fw=1770 tested=0 mute=0,x gain=20,20 enhance=0,0 selection=host
+0 snapshot fw=1770 mute=1,x gain=20,20 enhance=0,0 selection=host
+1000 snapshot fw=1770 mute=1,x gain=20,20 enhance=0,0 selection=host
+2000 snapshot fw=1770 mute=0,x gain=20,20 enhance=0,0 selection=host

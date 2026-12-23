@@ -1,8 +1,11 @@
 # Rust checks for the protocol crate and the rest of the workspace.
 #
-# The Linux job runs every check. Mac and Windows jobs run the protocol and
-# core tests only (architecture section 9). Each fuzz target runs for 60
-# seconds. A scheduled longer run is a separate change.
+# The Linux job runs every check, with the simulated transport only (no
+# libusb needed). The Windows job runs the protocol and core tests. The Mac
+# jobs also run the protocol and core tests, and the reader job builds the
+# release reader against system libusb and checks how it links. Each fuzz
+# target runs for 60 seconds per pull request; a longer run is scheduled in
+# fuzz-scheduled.yml.
 #
 # Security rules followed (security-review.md section 4): read-only token,
 # pull_request trigger only, action pinned by full commit hash, no persisted
@@ -29,6 +32,7 @@ env:
 jobs:
   rust:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -37,6 +41,8 @@ jobs:
         run: rustup toolchain install
       - name: Linux identifier grep, forbid(unsafe_code) and core dependency check
         run: bash scripts/check-rust-rules.sh
+      - name: Test that the rules script fails when a check fails
+        run: bash scripts/test-check-rust-rules.sh
       - name: Format check
         run: cargo fmt --all -- --check
       - name: Clippy, warnings are errors
@@ -55,6 +61,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/corpus-cap"
           fuzz/target/debug/capability_lookup -max_total_time=60 "$RUNNER_TEMP/corpus-cap"
+      - name: Fuzz reader_line for 60 seconds (seeded with the golden fixtures)
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpus-line"
+          fuzz/target/debug/reader_line -max_total_time=60 "$RUNNER_TEMP/corpus-line" fixtures/reader-lines
       - name: Install cargo-deny
         run: cargo install --locked cargo-deny --version "$CARGO_DENY_VERSION"
       - name: Dependency policy
@@ -78,3 +88,22 @@ jobs:
         run: cargo test --locked -p vocaster-protocol -p accessvocaster-core --all-targets
       - name: Doc tests
         run: cargo test --locked -p vocaster-protocol -p accessvocaster-core --doc
+
+  reader:
+    name: Reader on macOS (libusb, release linkage)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Install libusb and pkgconf (system dynamic library, never vendored)
+        run: brew install libusb pkgconf
+      - name: Reader and transport tests (simulated transport, no hardware)
+        run: cargo test --locked -p vocaster-transport -p vocaster-reader --all-targets
+      - name: Clippy on the real transport, warnings are errors
+        run: cargo clippy --locked -p vocaster-transport -p vocaster-reader --features vocaster-transport/rusb,vocaster-reader/rusb --all-targets -- -D warnings
+      - name: Release reader links libusb dynamically and holds no simulated code
+        run: bash scripts/check-reader-release.sh

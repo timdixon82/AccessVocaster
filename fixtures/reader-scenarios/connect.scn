@@ -1,0 +1,7 @@
+# Plug in, mute Host, change a gain, mute Guest.
+500 plug
+1500 mute=1,0
+2000 gain=45,40
+2500 mute=1,1
+3000 selection=guest
+4000 end

@@ -1,0 +1,12 @@
+{"v":1,"t":1,"kind":"fault","code":"busy"}
+{"v":1,"t":1002,"kind":"heartbeat"}
+{"v":1,"t":2002,"kind":"heartbeat"}
+{"v":1,"t":3003,"kind":"heartbeat"}
+{"v":1,"t":4003,"kind":"heartbeat"}
+{"v":1,"t":5003,"kind":"heartbeat"}
+{"v":1,"t":6003,"kind":"heartbeat"}
+{"v":1,"t":7003,"kind":"heartbeat"}
+{"v":1,"t":8035,"kind":"snapshot","firmware":"1769","fields":{"mute_host":false,"mute_guest":false,"gain_host":40,"gain_guest":40,"enhance_host":false,"enhance_guest":false,"auto_active_host":false,"auto_active_guest":false,"auto_result_host":false,"auto_result_guest":false,"phantom_host":false,"phantom_guest":false,"selection":"host","bt_power":true,"bt_volume":12}}
+{"v":1,"t":9035,"kind":"heartbeat"}
+{"v":1,"t":10035,"kind":"heartbeat"}
+{"v":1,"t":11035,"kind":"heartbeat"}

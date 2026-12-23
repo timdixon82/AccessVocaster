@@ -1,0 +1,33 @@
+[package]
+name = "vocaster-reader"
+description = "accessvocaster-reader: the only program that touches USB. Reads the Vocaster and writes JSON lines to standard output."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "accessvocaster-reader"
+path = "src/main.rs"
+
+[features]
+# Real USB through libusb (system dynamic library). On in the release build.
+rusb = ["vocaster-transport/rusb"]
+# The simulated transport and --scenario. Never in the release bundle.
+sim = ["vocaster-transport/sim"]
+
+# No network code, no async runtime, no serialisation crate: the output type
+# is written by hand and has no free-text field.
+[dependencies]
+vocaster-protocol = { path = "../vocaster-protocol", version = "0.1.0" }
+vocaster-transport = { path = "../vocaster-transport", version = "0.1.0" }
+
+# Test builds only: the simulated transport and the --scenario option.
+[dev-dependencies]
+vocaster-transport = { path = "../vocaster-transport", version = "0.1.0", features = ["sim"] }
+vocaster-reader = { path = ".", features = ["sim"] }
+accessvocaster-core = { path = "../accessvocaster-core", version = "0.1.0" }

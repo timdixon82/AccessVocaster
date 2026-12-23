@@ -4,8 +4,8 @@
 <key>CFBundleExecutable</key><string>VocasterFeedback</string>
 <key>CFBundleName</key><string>Vocaster Feedback</string>
 <key>CFBundleIdentifier</key><string>org.accessvocaster.app</string>
-<key>CFBundleVersion</key><string>0.2</string>
-<key>CFBundleShortVersionString</key><string>0.2</string>
+<key>CFBundleVersion</key><string>0.1.0</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>LSUIElement</key><true/>
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>

@@ -2,7 +2,7 @@
 
 AccessVocaster is an accessibility companion for the Focusrite Vocaster Two. It speaks and plays tones when you change something on the device, such as mute, gain or microphone selection. It works without Vocaster Hub open.
 
-Status: early prototype. The app bundle version is 0.2 (set in `macos/Info.plist`); the `VERSION` file at the repository root records the agent team template version, not the app. It is not a finished or relocatable release. Nothing here is endorsed by Focusrite.
+Version: 0.1.0. This is the first public release number. The same number is in the `VERSION` file, `macos/Info.plist`, `Cargo.toml` and the release tool's manifest, and `scripts/check-rust-rules.sh` fails if they differ. Status: early prototype, not yet a finished release. Nothing here is endorsed by Focusrite.
 
 ## What it reads
 
