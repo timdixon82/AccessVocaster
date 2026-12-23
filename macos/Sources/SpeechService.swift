@@ -5,45 +5,82 @@ import Foundation
 /// launch. The cache holds speech made on this Mac for this user, in the
 /// user's Caches folder.
 final class SpeechService: PhraseSource {
-    let cache: PhraseCache
+    private let lock = NSLock()
+    private var current: PhraseCache
     private let live: Synthesiser
     private let liveFallback: Synthesiser?
+    private let makeCache: ((CacheKey) -> PhraseCache)?
     private let queue = DispatchQueue(label: "org.accessvocaster.speech.build", qos: .utility)
+    private var finishedBuilding: () -> Void = {}
 
-    init(cache: PhraseCache, live: Synthesiser, liveFallback: Synthesiser? = nil) {
-        self.cache = cache
+    var cache: PhraseCache { lock.lock(); defer { lock.unlock() }; return current }
+
+    init(cache: PhraseCache, live: Synthesiser, liveFallback: Synthesiser? = nil,
+         makeCache: ((CacheKey) -> PhraseCache)? = nil) {
+        self.current = cache
         self.live = live
         self.liveFallback = liveFallback
+        self.makeCache = makeCache
     }
 
-    /// The real service: the user's Caches folder, the system voice and rate.
-    static func standard(appVersion: String) -> SpeechService? {
+    /// The real service: the user's Caches folder, the chosen voice and rate.
+    /// Voice is a system voice identifier, empty for the system default.
+    /// `ratePercent` 100 is the system's normal rate.
+    static func standard(appVersion: String, voice: String = "", ratePercent: Int = 100) -> SpeechService? {
         guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
         let base = caches.appendingPathComponent("org.accessvocaster.app", isDirectory: true)
         let root = base.appendingPathComponent("phrases", isDirectory: true)
-        let key = CacheKey(voice: "", rate: AVSpeechUtteranceDefaultSpeechRate,
-                           language: AVSpeechSynthesisVoice.currentLanguageCode(), appVersion: appVersion)
         let scratch = base.appendingPathComponent("scratch", isDirectory: true)
-        let cache = PhraseCache(root: root, key: key, synth: WriteSynthesiser(), fallback: SayFileSynthesiser(scratch: scratch))
-        return SpeechService(cache: cache, live: WriteSynthesiser(), liveFallback: SayFileSynthesiser(scratch: scratch))
+        let language = AVSpeechSynthesisVoice.currentLanguageCode()
+        func make(_ key: CacheKey) -> PhraseCache {
+            PhraseCache(root: root, key: key, synth: WriteSynthesiser(), fallback: SayFileSynthesiser(scratch: scratch))
+        }
+        let key = CacheKey(voice: voice, rate: AppSettings.speechRate(percent: ratePercent), language: language, appVersion: appVersion)
+        return SpeechService(cache: make(key), live: WriteSynthesiser(), liveFallback: SayFileSynthesiser(scratch: scratch), makeCache: make)
+    }
+
+    /// The voice or rate changed. Live speech uses the new key at once and
+    /// the phrases are rendered again in the background. Returns false when
+    /// nothing changed.
+    @discardableResult
+    func configure(voice: String, ratePercent: Int) -> Bool {
+        guard let makeCache else { return false }
+        lock.lock()
+        var key = current.key
+        key.voice = voice
+        key.rate = AppSettings.speechRate(percent: ratePercent)
+        guard key != current.key else { lock.unlock(); return false }
+        let old = current
+        let next = makeCache(key)
+        current = next
+        let finished = finishedBuilding
+        lock.unlock()
+        old.cancel()
+        queue.async {
+            do { try next.prepare() } catch { return }
+            next.build(on: self.queue, done: finished)
+        }
+        return true
     }
 
     /// Make the folder and render what is missing, off the announcement path.
     func startBuilding(finished: @escaping () -> Void = {}) {
+        lock.lock(); finishedBuilding = finished; let cache = current; lock.unlock()
         queue.async {
-            do { try self.cache.prepare() } catch { return }
-            self.cache.build(on: self.queue, done: finished)
+            do { try cache.prepare() } catch { return }
+            cache.build(on: self.queue, done: finished)
         }
     }
 
     func samples(for text: String) -> [Float]? { cache.samples(for: text) }
 
     func speakLive(_ text: String, completion: @escaping ([Float]?) -> Void) {
+        let key = cache.key
         // The write route first; if it gives nothing, the say route (to a file, never aloud).
-        live.render(text, key: cache.key) { [liveFallback, cache] result in
+        live.render(text, key: key) { [liveFallback] result in
             if case .success(let s) = result, !s.isEmpty { completion(PhraseCache.normalised(s)); return }
             guard let liveFallback else { completion(nil); return }
-            liveFallback.render(text, key: cache.key) { second in
+            liveFallback.render(text, key: key) { second in
                 if case .success(let s) = second, !s.isEmpty { completion(PhraseCache.normalised(s)) } else { completion(nil) }
             }
         }

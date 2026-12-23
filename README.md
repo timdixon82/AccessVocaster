@@ -37,15 +37,16 @@ On untested firmware the app reads only the fields confirmed on hardware: Host m
 
 No data leaves your computer. The app has no network code. It stores your settings on your Mac only. It does not record or send audio. Do not paste logs that contain device names or serial numbers into a public issue.
 
-The identifier of the output you choose is stored on your Mac only, in the app's preferences. For a Bluetooth output that identifier contains the device's address. It is never logged or sent anywhere.
+The identifier of the output you choose is stored on your Mac only, in the app's settings file. For a Bluetooth output that identifier contains the device's address. It is never logged or sent anywhere.
 
 ## Remove the app and its data
 
 Quit the app and delete it. To remove everything it stored, delete these, which hold only your own settings, the output identifier and speech made on your Mac:
 
 - The speech folder: `~/Library/Caches/org.accessvocaster.app`
-- The preferences, including the chosen output identifier: run `defaults delete org.accessvocaster.app` in Terminal.
-- The settings file: the `AccessVocaster` folder in `~/Library/Application Support`.
+- The settings file, which holds the chosen output identifier and your shortcuts: the `AccessVocaster` folder in `~/Library/Application Support`.
+- The old preferences from an earlier test build, only if you ran one: run `defaults delete org.accessvocaster.app` in Terminal. The app deletes its old output key itself on first launch.
+- The login item, only if you turned on Launch at login: turn it off in AccessVocaster Settings first, or remove it in System Settings, General, Login Items.
 
 ## Build and test
 
@@ -73,7 +74,9 @@ The app needs macOS 13 or later. It is silent until you choose an output: open t
 
 Tones are made by the program itself. Speech is made on your own Mac the first time the app runs, with your system voice, and kept in your Caches folder (`~/Library/Caches/org.accessvocaster.app`). While that is happening the menu says "Preparing voices" and speech may start a little late. The folder holds no personal data and is limited in size; delete it at any time and the app makes it again. The repository and the app contain no audio files: `bash scripts/check-no-audio-files.sh .` checks this, and `bash scripts/check-swift-audio-rules.sh` checks that no code can play on the default output.
 
-The app installs no login item.
+Open Settings from the menu (Command plus Comma while the app is active). It is one scrolling form: output, voice and volume, what to announce, the muted reminder, keyboard shortcuts, startup and about. Each change applies at once and is saved; there is no Save button. Global keyboard shortcuts are unset until you record one. They use the system hotkey call, which asks for no Accessibility or Input Monitoring permission, and none of them can change the device. Control with Option is refused, because that is the VoiceOver key.
+
+Launch at login is off until you turn it on in Settings. It uses the macOS 13 login item call and no other route. If macOS needs your approval, Settings says where to give it. The app installs no login item otherwise.
 
 For the hardware delay check, start the app from Terminal with `build/AccessVocaster.app/Contents/MacOS/AccessVocaster --latency-probe`. When you quit, it prints one line of numbers to the Terminal window: how long the software took from an announcement to handing the sound to the engine. It records no text and no device identifiers, and sends nothing. It does not include the delay of the output device or of Bluetooth, which only a recording can measure.
 

@@ -27,6 +27,8 @@ final class AnnouncementPlayer {
     /// again, and `cut` the one a flush stopped.
     private var current: AnnouncementInfo?
     private var cut: AnnouncementInfo?
+    private var toneLevel: Float = 1
+    private var speechLevel: Float = 1
     private var gainTones: [Int: [Float]] = [:]
     private var tones: [Int32: [Float]] = [:]
 
@@ -39,6 +41,22 @@ final class AnnouncementPlayer {
         for tone in 1...Int32(AV_TONE_OUTPUT_RESUMED) where tone != AV_TONE_GAIN_HOST && tone != AV_TONE_GAIN_GUEST {
             tones[tone] = ToneBank.samples(tone: tone)
         }
+    }
+
+    /// The volume sliders, 0 to 1. The top is the safe cap: the buffers are
+    /// already at the cap, so a level can only make them quieter.
+    func setLevels(tone: Float, speech: Float) {
+        lock.lock(); toneLevel = min(max(tone, 0), 1); speechLevel = min(max(speech, 0), 1); lock.unlock()
+    }
+
+    private func scaled(_ samples: [Float], _ level: Float) -> [Float] {
+        level >= 1 || samples.isEmpty ? samples : samples.map { $0 * level }
+    }
+
+    /// The one place that hands sound to the sink, with the volumes applied.
+    private func output(tone: [Float], speech: [Float], completion: @escaping () -> Void) {
+        lock.lock(); let t = toneLevel, s = speechLevel; lock.unlock()
+        sink.play(tone: scaled(tone, t), speech: scaled(speech, s), completion: completion)
     }
 
     private func toneSamples(_ a: AnnouncementInfo) -> [Float] {
@@ -69,6 +87,18 @@ final class AnnouncementPlayer {
         if let again { handle(again) }
     }
 
+    /// The "Test voice" button: speak this text in the chosen voice on the
+    /// chosen output. Not an announcement: the core is not told. Nothing
+    /// plays with no output, or while a real announcement is playing.
+    func preview(_ text: String) {
+        lock.lock(); let busy = current != nil; let mine = generation; lock.unlock()
+        guard sink.isRunning, !busy else { return }
+        phrases.speakLive(text) { [weak self] samples in
+            guard let self, self.isCurrent(mine), self.sink.isRunning, let samples, !samples.isEmpty else { return }
+            self.output(tone: [], speech: samples) {}
+        }
+    }
+
     /// Called on the core queue for each announcement.
     func handle(_ a: AnnouncementInfo) {
         // No output, no sound, and no call into the sink at all.
@@ -82,7 +112,7 @@ final class AnnouncementPlayer {
         let text = a.text
         if text.isEmpty {
             if tone.isEmpty { done(a.id); return }
-            sink.play(tone: tone, speech: []) { [weak self] in self?.finish(a.id, mine) }
+            output(tone: tone, speech: []) { [weak self] in self?.finish(a.id, mine) }
             return
         }
         if let cached = phrases.samples(for: text) {
@@ -94,17 +124,17 @@ final class AnnouncementPlayer {
         if tone.isEmpty {
             speakLive(a, mine)
         } else {
-            sink.play(tone: tone, speech: []) { [weak self] in self?.speakLive(a, mine) }
+            output(tone: tone, speech: []) { [weak self] in self?.speakLive(a, mine) }
         }
     }
 
     private func play(tone: [Float], speech: [Float], id: UInt64, mine: Int) {
         if AnnouncementPlayer.toneAndSpeechTogether {
-            sink.play(tone: tone, speech: speech) { [weak self] in self?.finish(id, mine) }
+            output(tone: tone, speech: speech) { [weak self] in self?.finish(id, mine) }
         } else {
-            sink.play(tone: tone, speech: []) { [weak self] in
+            output(tone: tone, speech: []) { [weak self] in
                 guard let self, self.isCurrent(mine) else { return }
-                self.sink.play(tone: [], speech: speech) { [weak self] in self?.finish(id, mine) }
+                self.output(tone: [], speech: speech) { [weak self] in self?.finish(id, mine) }
             }
         }
     }
@@ -118,7 +148,7 @@ final class AnnouncementPlayer {
                 if !a.untestedNotice { self.finish(a.id, mine) }
                 return
             }
-            self.sink.play(tone: [], speech: samples) { [weak self] in self?.finish(a.id, mine) }
+            self.output(tone: [], speech: samples) { [weak self] in self?.finish(a.id, mine) }
         }
     }
 

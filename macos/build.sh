@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 # The oldest macOS the app supports (Q19). Rust and Swift are built for it.
 export MACOSX_DEPLOYMENT_TARGET=13.0
 target="$(uname -m)-apple-macos13.0"
-frameworks="-framework AppKit -framework Foundation -framework AVFoundation -framework CoreAudio -framework AudioToolbox"
+frameworks="-framework AppKit -framework Foundation -framework AVFoundation -framework CoreAudio -framework AudioToolbox -framework Carbon -framework ServiceManagement"
 cargo build --locked --release -p accessvocaster-ffi
 lib=target/release
 header=crates/accessvocaster-ffi/include/accessvocaster.h
@@ -22,7 +22,7 @@ if [ "${1:-}" = "test" ]; then
   for f in macos/Sources/*.swift; do
     case "$f" in */main.swift) ;; *) set -- "$@" "$f" ;; esac
   done
-  swiftc -swift-version 5 -O -target "$target" -import-objc-header "$header" "$@" macos/Tests/main.swift \
+  swiftc -swift-version 5 -O -target "$target" -import-objc-header "$header" "$@" macos/Tests/main.swift macos/Tests/Step4cTests.swift \
     -L "$lib" -laccessvocaster_ffi $frameworks -o build/swift-tests
   exec build/swift-tests
 fi

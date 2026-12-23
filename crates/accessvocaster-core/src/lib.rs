@@ -29,8 +29,9 @@ pub use launcher::{BundleLauncher, reader_path_for};
 pub use policy::{Announcement, Priority, SupersedeGroup, ToneId};
 pub use reader_line::{FIELD_KEYS, LineError, MAX_LINE_LEN, PROTOCOL_VERSION, parse_reader_line};
 pub use settings::{
-    GAIN_SETTLE_MS, REMINDER_DEFAULT_SECONDS, REMINDER_MAX_SECONDS, REMINDER_MIN_SECONDS,
-    SCHEMA_VERSION, Settings, SettingsError,
+    GAIN_SETTLE_MS, HOTKEY_KEYS, Hotkey, MOD_COMMAND, MOD_CONTROL, MOD_OPTION, MOD_SHIFT,
+    RATE_MAX_PERCENT, RATE_MIN_PERCENT, REMINDER_DEFAULT_SECONDS, REMINDER_MAX_SECONDS,
+    REMINDER_MIN_SECONDS, SCHEMA_VERSION, Settings, SettingsError,
 };
 pub use state::{Link, MuteView, State};
 pub use supervisor::{

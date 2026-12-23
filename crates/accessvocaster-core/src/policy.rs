@@ -204,6 +204,11 @@ fn connected_text(state: &State) -> String {
 pub fn announcement_for(event: Event, settings: &Settings, state: &State) -> Option<Announcement> {
     use SupersedeGroup as G;
     let a = match event {
+        Event::Mute { .. } if !settings.announce_mute => return None,
+        Event::Selected(_) if !settings.announce_selection => return None,
+        Event::Connected | Event::Disconnected | Event::Busy if !settings.announce_connection => {
+            return None;
+        }
         Event::Mute { mic, view } => {
             let (tone, key) = match view {
                 MuteView::Muted => (ToneId::Muted, "mute"),
@@ -218,7 +223,7 @@ pub fn announcement_for(event: Event, settings: &Settings, state: &State) -> Opt
                 G::Mute(mic),
             )
         }
-        Event::Gain { mic, db } if settings.announce_gain => draft(
+        Event::Gain { mic, db } if settings.gain_wanted(mic) => draft(
             if mic == Mic::Host {
                 ToneId::GainHost
             } else {

@@ -30,7 +30,9 @@ expect 0 "a clean tree passes" "$work/clean"
 for bad in 'synth.speak(utterance)' 'NSSpeechSynthesizer()' 'NSSound.beep()' 'NSBeep()' 'AudioServicesPlaySystemSound(1)' \
            'AVAudioPlayer(contentsOf: u)' 'kAudioHardwarePropertyDefaultOutputDevice' 'let e = AVAudioEngine()' 'run("/usr/bin/say")' \
            'run("/usr/bin/env", ["say"])' 'let p = "/bin/say"' 'AudioServicesCreateSystemSoundID(u, &i)' \
-           'let p = Process()' 'let t = NSTask()' 'AVPlayer(url: u)' 'speak (utterance)'; do
+           'let p = Process()' 'let t = NSTask()' 'AVPlayer(url: u)' 'speak (utterance)' \
+           'CGEvent.tapCreate(tap: .cghidEventTap)' 'let t = CGEventTap' 'NSEvent.addGlobalMonitorForEvents(matching: m)' 'AXIsProcessTrusted()' \
+           'SMLoginItemSetEnabled(id, true)' 'let p = "~/Library/LaunchAgents/x.plist"' 'SMAppService.agent(plistName: p)'; do
   mk "$work/bad"
   printf '%s\n' "$bad" > "$work/bad/macos/Sources/B.swift"
   expect 1 "fails on: $bad" "$work/bad"
