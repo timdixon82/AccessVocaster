@@ -2,7 +2,11 @@
 
 Reviewer: Jed. Date: 2026-12-23. Tier 2. Not legal advice.
 
-## Verdict
+## Final verdict (2026-12-23)
+
+Pass on the protocol-facts item. Line references 2776 to 3002 and 9080 to 9138 are present and match my record. I signed docs/protocol-facts.md in commit 4cae077 on feature/initial-import. Not merged. The personal-strings item is not rechecked here.
+
+## Earlier verdict
 
 Rework, small. The code and licence files pass. Two items must be settled before merge: personal strings in the work folder files that this pull request would publish to a public repository, and the missing Linux line references that I need before the protocol-facts page carries my signature.
 
