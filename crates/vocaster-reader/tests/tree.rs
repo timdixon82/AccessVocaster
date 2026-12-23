@@ -10,7 +10,6 @@ fn cargo_tree(extra: &[&str]) -> String {
         .args([
             "tree",
             "--locked",
-            "--offline",
             "-p",
             "vocaster-reader",
             "--prefix",
@@ -76,7 +75,6 @@ fn the_core_tree_has_no_usb_or_audio_crate() {
         .args([
             "tree",
             "--locked",
-            "--offline",
             "-p",
             "accessvocaster-core",
             "-e",
