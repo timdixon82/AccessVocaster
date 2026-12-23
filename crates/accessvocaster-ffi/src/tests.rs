@@ -240,6 +240,26 @@ fn header_declares_every_exported_function_and_nothing_else() {
 }
 
 #[test]
+fn the_output_state_values_in_the_header_match_the_source() {
+    for (name, value, arm) in [
+        ("AV_OUTPUT_AVAILABLE", 0, "0 => OutputState::Available"),
+        ("AV_OUTPUT_LOST", 1, "_ => OutputState::Lost"),
+        (
+            "AV_OUTPUT_NONE_CHOSEN",
+            2,
+            "c.no_output_chosen = state == 2",
+        ),
+        ("AV_OUTPUT_CHOSEN", 3, "3 => OutputState::Chosen"),
+    ] {
+        assert!(
+            HEADER.contains(&format!("#define {name} {value}\n")),
+            "{name} is not {value} in the header"
+        );
+        assert!(SOURCE.contains(arm), "the source has no `{arm}`");
+    }
+}
+
+#[test]
 fn the_drift_check_fails_when_one_side_has_an_extra_function() {
     // A function only in the header.
     let header = format!("{HEADER}\nint32_t av_invented(av_core *core);\n");
@@ -505,4 +525,38 @@ fn callbacks_may_be_cleared_and_the_core_keeps_working() {
     );
     assert_eq!(rig.poll(), AV_OK);
     assert!(rig.take().is_empty());
+}
+
+#[test]
+fn choosing_an_output_after_none_was_chosen_says_nothing() {
+    let mut rig = Rig::new();
+    rig.poll();
+    rig.feed(TESTED);
+    rig.poll();
+    rig.finish_announcements();
+    // SAFETY: a live handle, one thread, for the calls below.
+    unsafe {
+        assert_eq!(av_on_output_state_changed(rig.handle, 2), AV_OK);
+        rig.take();
+        assert_eq!(av_on_output_state_changed(rig.handle, 3), AV_OK);
+    }
+    let got = rig.take();
+    assert!(
+        got.iter().all(|r| !matches!(r, Rec::Announcement { .. })),
+        "choosing an output must not announce: {got:?}"
+    );
+    assert_eq!(status_kind(rig.handle), STATUS_RUNNING);
+    // A device that was lost and returns is announced as resumed.
+    // SAFETY: a live handle, one thread.
+    unsafe {
+        assert_eq!(av_on_output_state_changed(rig.handle, 1), AV_OK);
+        rig.take();
+        assert_eq!(av_on_output_state_changed(rig.handle, 0), AV_OK);
+    }
+    let got = rig.take();
+    assert!(
+        got.iter().any(
+            |r| matches!(r, Rec::Announcement { text, .. } if text == "Announcements resumed.")
+        )
+    );
 }

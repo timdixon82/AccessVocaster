@@ -7,6 +7,10 @@
 #   sh macos/build.sh test     build and run the Swift tests
 set -eu
 cd "$(dirname "$0")/.."
+# The oldest macOS the app supports (Q19). Rust and Swift are built for it.
+export MACOSX_DEPLOYMENT_TARGET=13.0
+target="$(uname -m)-apple-macos13.0"
+frameworks="-framework AppKit -framework Foundation -framework AVFoundation -framework CoreAudio -framework AudioToolbox"
 cargo build --locked --release -p accessvocaster-ffi
 lib=target/release
 header=crates/accessvocaster-ffi/include/accessvocaster.h
@@ -18,8 +22,8 @@ if [ "${1:-}" = "test" ]; then
   for f in macos/Sources/*.swift; do
     case "$f" in */main.swift) ;; *) set -- "$@" "$f" ;; esac
   done
-  swiftc -swift-version 5 -O -import-objc-header "$header" "$@" macos/Tests/main.swift \
-    -L "$lib" -laccessvocaster_ffi -framework AppKit -framework Foundation -o build/swift-tests
+  swiftc -swift-version 5 -O -target "$target" -import-objc-header "$header" "$@" macos/Tests/main.swift \
+    -L "$lib" -laccessvocaster_ffi $frameworks -o build/swift-tests
   exec build/swift-tests
 fi
 
@@ -29,8 +33,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers"
 cargo build --locked --release -p vocaster-reader --features rusb
 cp target/release/accessvocaster-reader "$app/Contents/Helpers/"
 cp macos/Info.plist "$app/Contents/Info.plist"
-swiftc -swift-version 5 -O -import-objc-header "$header" macos/Sources/*.swift \
-  -L "$lib" -laccessvocaster_ffi -framework AppKit -framework Foundation -o "$app/Contents/MacOS/AccessVocaster"
+swiftc -swift-version 5 -O -target "$target" -import-objc-header "$header" macos/Sources/*.swift \
+  -L "$lib" -laccessvocaster_ffi $frameworks -o "$app/Contents/MacOS/AccessVocaster"
 # Inside out: the helper first, then the app. Never --deep.
 codesign --force --sign - "$app/Contents/Helpers/accessvocaster-reader"
 codesign --force --sign - "$app"

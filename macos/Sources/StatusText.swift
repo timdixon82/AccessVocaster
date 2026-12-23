@@ -106,6 +106,29 @@ enum StatusText {
         started ? speakStatusTitle : "Speak status unavailable. AccessVocaster did not start."
     }
 
+    /// Audio lines. State first, then what to do.
+    static let preparingVoices = "Preparing voices. Until they are ready, speech may start a little late."
+    static let outputMenuTitle = "Output"
+    static let noOutputItem = "No output. Announcements are silent."
+    static let testAnnouncementTitle = "Test announcement"
+    static let bluetoothNote = "Bluetooth: delay cannot be removed"
+    static let vocasterSheetTitle = "Use the Vocaster output?"
+    static let vocasterSheetText = "Announcements sent here may be heard by people on your call or in your recording."
+    static let vocasterSheetUse = "Use Vocaster output"
+    static let vocasterWarning = "warning: speech may be heard on calls or recordings"
+    static let cancelTitle = "Cancel"
+
+    /// The text of one output in the Output menu.
+    static func outputItemTitle(_ d: OutputDevice) -> String {
+        var parts = [d.name]
+        if d.isVocaster { parts.append(vocasterWarning) }
+        if d.isBluetooth { parts.append(bluetoothNote) }
+        return parts.joined(separator: ", ")
+    }
+
+    /// One line when the engine will not start on the chosen output.
+    static let audioStartFailed = "Sound could not start on the chosen output. Announcements are silent. Choose the output again."
+
     /// The word for the icon shape (also shown as a tooltip).
     static let speakStatusTitle = "Speak status"
     static let quitTitle = "Quit AccessVocaster"

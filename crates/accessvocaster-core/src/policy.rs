@@ -152,6 +152,12 @@ impl Queue {
         self.playing = None;
     }
 
+    /// The identifier of the announcement that is playing, if any.
+    #[must_use]
+    pub fn playing_id(&self) -> Option<u64> {
+        self.playing.map(|(id, _)| id)
+    }
+
     /// True while the announcement is waiting or playing.
     #[must_use]
     pub fn holds(&self, id: u64) -> bool {
@@ -520,5 +526,66 @@ mod tests {
                 assert!(!a.phrase_key.is_empty(), "{e:?}");
             }
         }
+    }
+
+    /// The Mac front end renders these exact texts ahead of time and finds
+    /// them by text (macos/Sources/PhraseCache.swift, PhraseCatalog). If a
+    /// wording here changes, change the catalog and its Swift test too.
+    #[test]
+    fn texts_match_the_front_end_phrase_catalog() {
+        let s = Settings::default();
+        let st = State::DISCONNECTED;
+        let text = |e| announcement_for(e, &s, &st).unwrap().text;
+        assert_eq!(
+            text(Event::Mute {
+                mic: Mic::Host,
+                view: MuteView::Muted
+            }),
+            "Host muted."
+        );
+        assert_eq!(
+            text(Event::Mute {
+                mic: Mic::Guest,
+                view: MuteView::Live
+            }),
+            "Guest live."
+        );
+        assert_eq!(
+            text(Event::Gain {
+                mic: Mic::Host,
+                db: 24
+            }),
+            "Host gain 24 decibels."
+        );
+        assert_eq!(text(Event::Selected(Mic::Guest)), "Guest selected.");
+        assert_eq!(
+            text(Event::Enhance {
+                mic: Mic::Host,
+                on: true
+            }),
+            "Host Enhance is on."
+        );
+        assert_eq!(
+            text(Event::AutoGainStarted(Mic::Guest)),
+            "Guest Auto Gain started."
+        );
+        assert_eq!(
+            text(Event::AutoGainFinished(Mic::Host)),
+            "Host Auto Gain finished."
+        );
+        assert_eq!(text(Event::ReaderRestarted), "Reader restarted.");
+        assert_eq!(text(Event::OutputResumed), "Announcements resumed.");
+        assert_eq!(
+            text(Event::Disconnected),
+            "Vocaster disconnected. Microphone state unknown."
+        );
+        assert_eq!(
+            text(Event::Busy),
+            "Vocaster Hub is using the device. Trying again."
+        );
+        assert_eq!(
+            text(Event::Connected),
+            "Vocaster connected. Host state unknown. Guest state unknown."
+        );
     }
 }

@@ -6,6 +6,8 @@ struct AnnouncementInfo: Equatable {
     var text: String
     var phraseKey: String
     var untestedNotice: Bool
+    /// `AV_TONE_*`.
+    var tone: Int32 = 0
 }
 
 /// Where announcements go. In this step the only sink writes text to the
@@ -34,16 +36,23 @@ final class CoreBridge {
     private weak var sink: AnnouncementSink?
     private let abiVersion: () -> UInt32
     private let makeCore: () -> OpaquePointer?
+    private let pollCore: (OpaquePointer, UInt64) -> Int32
     private var problems: [Problem] = []
     private var pollFailed = false
     var onStatus: ((CoreStatus) -> Void)?
+    /// Called on the core queue for each announcement, before the main queue
+    /// sees it. When set, the handler plays the announcement and must call
+    /// `announcementDone` once it was heard; nothing is marked done here.
+    var onAnnouncementOnCoreQueue: ((AnnouncementInfo) -> Void)?
     /// The full list of current problems, each time it changes.
     var onProblems: (([Problem]) -> Void)?
 
     /// `abiVersion` and `makeCore` default to the real library; tests replace them.
     init(store: SettingsStore?, sink: AnnouncementSink?, callbackQueue: DispatchQueue = .main,
          abiVersion: @escaping () -> UInt32 = { av_abi_version() },
-         makeCore: @escaping () -> OpaquePointer? = { av_new() }) {
+         makeCore: @escaping () -> OpaquePointer? = { av_new() },
+         pollCore: @escaping (OpaquePointer, UInt64) -> Int32 = { av_poll($0, $1) }) {
+        self.pollCore = pollCore
         self.store = store
         self.sink = sink
         self.callbackQueue = callbackQueue
@@ -55,7 +64,9 @@ final class CoreBridge {
 
     /// Refuses to start when the library and the header disagree. A failed
     /// start is also reported through `onProblems`.
-    func start() throws {
+    /// `initialOutput` is an `AV_OUTPUT_*` value, given to the core before the
+    /// first poll, so nothing is announced to an output that is not there.
+    func start(initialOutput: Int32 = Int32(AV_OUTPUT_NONE_CHOSEN)) throws {
         guard abiVersion() == AV_ABI_VERSION else {
             queue.sync { add(.versionMismatch) }
             throw StartError.versionMismatch
@@ -69,6 +80,7 @@ final class CoreBridge {
                 settings_changed: { user, json in CoreBridge.from(user)?.persist(json) },
                 notice_seen_persist: { user, json in CoreBridge.from(user)?.persist(json) })
             _ = av_set_callbacks(handle, &table, Unmanaged.passUnretained(self).toOpaque())
+            _ = av_on_output_state_changed(handle, initialOutput)
             if let stored = store?.load() {
                 // A stored text the core refuses is ignored: defaults apply, and the menu says so.
                 if stored.withCString({ av_settings_set(handle, $0) }) != AV_OK { add(.settingsRefused) }
@@ -80,7 +92,7 @@ final class CoreBridge {
         t.schedule(deadline: .now(), repeating: .milliseconds(50))
         t.setEventHandler { [weak self] in
             guard let self, let core = self.core else { return }
-            if av_poll(core, CoreBridge.nowMs()) != AV_OK, !self.pollFailed {
+            if self.pollCore(core, CoreBridge.nowMs()) != AV_OK, !self.pollFailed {
                 self.pollFailed = true
                 self.add(.pollFailed)
             }
@@ -102,6 +114,13 @@ final class CoreBridge {
     func sleep() { call { av_on_sleep($0) } }
     func wake() { call { av_on_wake($0) } }
     func requestStatusSpeech() { call { av_request_status_speech($0) } }
+    func requestTestAnnouncement() { call { av_request_test_announcement($0) } }
+
+    /// The chosen output changed (`AV_OUTPUT_*`). Calls stay in order on the core queue.
+    func outputChanged(_ state: Int32) { call { av_on_output_state_changed($0, state) } }
+
+    /// The sound of this announcement was heard to the end.
+    func announcementDone(_ id: UInt64) { call { av_on_announcement_done($0, id) } }
 
     /// Apply settings text. Returns the core's validation code (0 is fine).
     func applySettings(_ json: String) -> Int32 {
@@ -150,10 +169,13 @@ final class CoreBridge {
             id: a.id,
             text: a.text.map { String(cString: $0) } ?? "",
             phraseKey: a.phrase_key.map { String(cString: $0) } ?? "",
-            untestedNotice: a.untested_notice == 1)
+            untestedNotice: a.untested_notice == 1,
+            tone: a.tone)
         callbackQueue.async { [weak self] in self?.sink?.show(info) }
-        // Nothing is played in this step, so a plain announcement is done at
-        // once. The untested firmware notice stays open until it is spoken.
+        // With audio attached, the player reports done after the sound. Without
+        // it (tests), a plain announcement is done at once and the untested
+        // firmware notice stays open: it was not spoken.
+        if let handler = onAnnouncementOnCoreQueue { handler(info); return }
         guard CoreBridge.completesAtOnce(info) else { return }
         queue.async { [weak self] in
             guard let core = self?.core else { return }

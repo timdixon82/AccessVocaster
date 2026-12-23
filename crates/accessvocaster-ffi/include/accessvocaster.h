@@ -54,6 +54,9 @@ extern "C" {
 #define AV_OUTPUT_AVAILABLE 0
 #define AV_OUTPUT_LOST 1
 #define AV_OUTPUT_NONE_CHOSEN 2
+/* The user chose an output. Nothing is announced; use this, not AVAILABLE,
+ * when an output is picked, so "Announcements resumed" is not spoken. */
+#define AV_OUTPUT_CHOSEN 3
 
 /* av_announcement.tone */
 #define AV_TONE_NONE 0

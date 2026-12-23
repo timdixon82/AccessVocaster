@@ -45,6 +45,12 @@ jobs:
         run: bash scripts/check-rust-rules.sh
       - name: Test that the rules script fails when a check fails
         run: bash scripts/test-check-rust-rules.sh
+      - name: Swift audio rules (no sound on the default output) and their tests
+        run: |
+          bash scripts/check-swift-audio-rules.sh
+          bash scripts/test-check-swift-audio-rules.sh
+      - name: No audio files in the repository
+        run: bash scripts/check-no-audio-files.sh .
       - name: Format check
         run: cargo fmt --all -- --check
       - name: Clippy, warnings are errors
@@ -122,7 +128,7 @@ jobs:
         run: rustup toolchain install
       - name: Install libusb and pkgconf (needed to build the reader that goes in the bundle)
         run: brew install libusb pkgconf
-      - name: Swift tests (status text, settings file, bridge to the core)
+      - name: Swift tests (status text, settings file, bridge to the core, tones, speech cache, output safety, latency)
         run: sh macos/build.sh test
       - name: Build the app
         run: sh macos/build.sh
@@ -130,6 +136,8 @@ jobs:
         run: |
           bash scripts/check-app-release.sh build/AccessVocaster.app/Contents/MacOS/AccessVocaster target/release/libaccessvocaster_ffi.a
           bash scripts/check-app-release.sh --reader build/AccessVocaster.app/Contents/Helpers/accessvocaster-reader
+      - name: No audio files in the app bundle
+        run: bash scripts/check-no-audio-files.sh build/AccessVocaster.app
       - name: The release check catches the test launcher when it is switched on
         run: |
           cargo build --locked --release -p accessvocaster-ffi --features test-launcher --target-dir target/with-test-launcher
