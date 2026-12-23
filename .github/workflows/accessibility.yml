@@ -139,14 +139,36 @@ jobs:
           else
             echo "is_python_tool=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$value" = "native-app" ]; then
+            echo "is_native_app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_native_app=false" >> "$GITHUB_OUTPUT"
+          fi
           if [ "$value" = "wordpress-theme" ]; then
             echo "is_wordpress_theme=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_wordpress_theme=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Guard native-app archetype against web files
+        # native-app skips the web checks (see lint.yml and
+        # accessibility.yml) only while the facts hold: it fails if any
+        # tracked HTML, CSS or JavaScript file exists outside fuzz, target
+        # and .claude. It runs in ci.yml, lint.yml and accessibility.yml.
+        if: steps.archetype.outputs.is_native_app == 'true'
+        run: |
+          files=$(git ls-files -- '*.html' '*.css' '*.js' ':!fuzz/' ':!target/' ':!.claude/')
+          if [ -n "$files" ]; then
+            echo "native-app archetype declared, but web files are tracked:"
+            echo "$files"
+            exit 1
+          fi
+          echo "native-app archetype: no tracked HTML, CSS or JavaScript."
+          echo "Web checks are skipped because the native app is covered by"
+          echo "rust.yml and the Swift accessibility-tree tests."
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
         with:
           node-version: lts/*
           cache: npm
@@ -155,17 +177,17 @@ jobs:
       - name: Install accessibility tools
         # Tools are managed in ci-tools/accessibility-tools/package.json so
         # Dependabot can track and propose version bumps automatically.
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
         run: npm ci
         working-directory: ci-tools/accessibility-tools
 
       - name: Add accessibility tools to PATH
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
         run: echo "$GITHUB_WORKSPACE/ci-tools/accessibility-tools/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Set up Chrome and ChromeDriver
         id: chrome
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
         uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4  # v2.2.0
         with:
           install-chromedriver: true
@@ -175,29 +197,29 @@ jobs:
         # the repository root). A build is required before serving because
         # a bundler's index.html loads ES module imports that only resolve
         # once built.
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') != ''
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') != ''
         run: npm ci
 
       - name: Build the project (npm)
         # --if-present no-ops when the project has no "build" script.
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') != ''
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') != ''
         run: npm run build --if-present
 
       - name: Serve the built site in the background (static-app / browser-extension, build present)
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') != '' && hashFiles('dist/**') != ''
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('package.json') != '' && hashFiles('dist/**') != ''
         run: python3 -m http.server 8080 --directory dist &
 
       - name: Serve the repository root in the background (static-content, or a bundler-free package.json project with no dist/ output)
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('dist/**') == ''
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && hashFiles('dist/**') == ''
         run: python3 -m http.server 8080 &
 
       - name: Wait for the server to be ready
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
         run: wait-on http://localhost:8080 --timeout 15000
 
       - name: Pa11y at WCAG 2.2 AAA
         # Adapt the URL to match the project's entry point.
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
         env:
           PUPPETEER_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: pa11y --standard WCAG2AAA http://localhost:8080/index.html
@@ -219,7 +241,7 @@ jobs:
         # meet 7:1 (identical-commit rerun on SWOT Builder went from 9
         # violations to 0). --load-delay is a settle delay only; it does not
         # change which rules run or weaken --exit.
-        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
+        if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
         env:
           CHROMEDRIVER_PATH: ${{ steps.chrome.outputs.chromedriver-path }}
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
@@ -238,6 +260,14 @@ jobs:
           echo "extension is actually loaded in a browser. The Playwright"
           echo "tests check must be a required status check in branch"
           echo "protection for this repository as a result."
+
+      - name: Note why web checks are skipped (native-app)
+        if: steps.archetype.outputs.is_native_app == 'true'
+        run: |
+          echo "This project's .github/ci-archetype declares native-app."
+          echo "It has no web surface: the guard step above confirmed no"
+          echo "tracked HTML, CSS or JavaScript. The native app is covered"
+          echo "by rust.yml and the Swift accessibility-tree tests."
 
       - name: Note that this project has no rendered surface to scan (python-tool)
         if: steps.archetype.outputs.is_python_tool == 'true'
