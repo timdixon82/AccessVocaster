@@ -162,6 +162,11 @@ jobs:
           else
             echo "is_python_tool=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$value" = "native-app" ]; then
+            echo "is_native_app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_native_app=false" >> "$GITHUB_OUTPUT"
+          fi
           if [ "$value" = "wordpress-theme" ]; then
             echo "is_wordpress_theme=true" >> "$GITHUB_OUTPUT"
           else
@@ -174,14 +179,32 @@ jobs:
           hashFiles('composer.json') == '' &&
           steps.archetype.outputs.is_static_content != 'true' &&
           steps.archetype.outputs.is_python_tool != 'true' &&
+          steps.archetype.outputs.is_native_app != 'true' &&
           steps.archetype.outputs.is_wordpress_theme != 'true'
         run: |
           echo "No package.json or composer.json found at the repository root,"
           echo "and .github/ci-archetype does not declare \"static-content\","
-          echo "\"python-tool\", or \"wordpress-theme\". This is a code-type"
+          echo "\"python-tool\", \"native-app\", or \"wordpress-theme\". This is a code-type"
           echo "project, so one of these is expected. See the comments at the"
           echo "top of this workflow for what each manifest or declaration means."
           exit 1
+
+      - name: Guard native-app archetype against web files
+        # native-app skips the web checks (see lint.yml and
+        # accessibility.yml) only while the facts hold: it fails if any
+        # tracked HTML, CSS, JavaScript, TypeScript or SVG file exists outside fuzz, target
+        # and .claude. It runs in ci.yml, lint.yml and accessibility.yml.
+        if: steps.archetype.outputs.is_native_app == 'true'
+        run: |
+          files=$(git ls-files -- ':(icase)*.html' ':(icase)*.htm' ':(icase)*.xhtml' ':(icase)*.css' ':(icase)*.js' ':(icase)*.mjs' ':(icase)*.cjs' ':(icase)*.jsx' ':(icase)*.ts' ':(icase)*.tsx' ':(icase)*.svg' ':!fuzz/' ':!target/' ':!.claude/')
+          if [ -n "$files" ]; then
+            echo "native-app archetype declared, but web files are tracked:"
+            echo "$files"
+            exit 1
+          fi
+          echo "native-app archetype: no tracked HTML, CSS or JavaScript."
+          echo "Web checks are skipped because the native app is covered by"
+          echo "rust.yml and the Swift accessibility-tree tests."
 
       # --- Python command-line tool or automation script ---
       - name: Set up Python

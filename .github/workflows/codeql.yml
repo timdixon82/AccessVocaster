@@ -62,6 +62,8 @@ jobs:
           fi
           if [ "$value" = "python-tool" ]; then
             echo "codeql_language=python" >> "$GITHUB_OUTPUT"
+          elif [ "$value" = "native-app" ]; then
+            echo "codeql_language=rust" >> "$GITHUB_OUTPUT"
           else
             echo "codeql_language=javascript" >> "$GITHUB_OUTPUT"
           fi
