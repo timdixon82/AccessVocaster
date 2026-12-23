@@ -130,6 +130,21 @@ final class CoreBridge {
         }
     }
 
+    /// The core's settings text, or nil when there is no core.
+    func currentSettings() -> String? {
+        queue.sync {
+            guard let core else { return nil }
+            let length = av_settings_get(core, nil, 0)
+            guard length > 0 else { return nil }
+            var buffer = [CChar](repeating: 0, count: Int(length) + 1)
+            guard av_settings_get(core, &buffer, buffer.count) > 0 else { return nil }
+            return String(cString: buffer)
+        }
+    }
+
+    /// "Silence for now": stops announcements until turned off again.
+    func setSilenced(_ silenced: Bool) { call { av_set_silenced($0, silenced ? 1 : 0) } }
+
     /// Only on the core queue.
     private func add(_ problem: Problem) {
         guard !problems.contains(problem) else { return }

@@ -460,3 +460,47 @@ fn take_notice(r: &mut Rig) -> accessvocaster_core::Announcement {
     }
     panic!("no notice was queued");
 }
+
+#[test]
+fn per_event_toggles_silence_only_their_event() {
+    let mut r = Rig::with_settings(Settings {
+        announce_mute: false,
+        announce_selection: false,
+        announce_connection: false,
+        announce_gain_guest: false,
+        ..Settings::default()
+    });
+    r.send(snap([false, false], [20, 20]));
+    assert!(r.drain().is_empty(), "connection is off");
+    r.clock.set(1_000);
+    r.send(snap([true, false], [30, 30]));
+    r.at(1_300);
+    let texts = r.texts();
+    assert_eq!(
+        texts,
+        ["Host gain 30 decibels."],
+        "mute and Guest gain are off"
+    );
+}
+
+#[test]
+fn reminder_events_toggle_stops_the_reminder_tone() {
+    let mut r = Rig::with_settings(Settings {
+        announce_reminder: false,
+        ..reminder_settings(true, false, 5)
+    });
+    r.send(snap([true, false], [20, 20]));
+    r.drain();
+    r.at(20_000);
+    assert!(
+        r.drain().iter().all(|a| a.tone != ToneId::Reminder),
+        "no reminder tone when reminder events are off"
+    );
+}
+
+#[test]
+fn test_announcement_text_is_the_design_wording() {
+    let mut r = Rig::new();
+    r.core.request_test_announcement();
+    assert_eq!(r.texts(), ["This is a test announcement."]);
+}

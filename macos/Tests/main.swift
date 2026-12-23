@@ -751,5 +751,7 @@ do {
     check(probe.summary()?.hasPrefix("latency probe: n=1 ") == true, "one begin gives one measurement")
 }
 
+runStep4cTests()
+
 if failures == 0 { print("All Swift tests passed.") }
 exit(failures == 0 ? 0 : 1)

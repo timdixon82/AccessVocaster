@@ -33,7 +33,7 @@ enum PhraseCatalog {
         }
         // Gain 0 to 70 decibels for each microphone (capability table: Max 70).
         for mic in mics { for db in 0...70 { out.append("\(mic) gain \(db) decibels.") } }
-        out += ["Bluetooth power on.", "Bluetooth power off."]
+        out += ["This is a test announcement.", "Ready.", "Bluetooth power on.", "Bluetooth power off."]
         for v in 0...30 { out.append("Bluetooth volume \(v) of 30.") }
         return out
     }
@@ -73,6 +73,7 @@ final class PhraseCache {
     private let lock = NSLock()
     private var memory: [String: [Float]] = [:]
     private var building = false
+    private var cancelled = false
     private(set) var usedFallback = false
     /// After this many failures in a row the write route is given up for the
     /// rest of the build, so a voice that never answers costs a few
@@ -92,6 +93,10 @@ final class PhraseCache {
         self.maxBytes = maxBytes
         self.pinned = Set(PhraseCatalog.texts.prefix(4))
     }
+
+    /// Stop building after the phrase in hand. Used when the voice or rate
+    /// changes and a new cache takes over.
+    func cancel() { lock.lock(); cancelled = true; lock.unlock() }
 
     var isBuilding: Bool { lock.lock(); defer { lock.unlock() }; return building }
 
@@ -139,6 +144,9 @@ final class PhraseCache {
         lock.unlock()
         var remaining = texts.filter { !isReady($0) }[...]
         func next() {
+            lock.lock(); let stop = cancelled; if stop { building = false }; lock.unlock()
+            // A cancelled build (the voice or rate changed) stops quietly and does not call `done`.
+            if stop { return }
             guard let text = remaining.popFirst() else {
                 lock.lock(); building = false; lock.unlock()
                 done()

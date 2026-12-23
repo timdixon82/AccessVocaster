@@ -343,7 +343,7 @@ impl Core {
         if self.can_announce() {
             self.queue.push(requested_announcement(
                 ToneId::Connected,
-                "AccessVocaster test announcement.".into(),
+                "This is a test announcement.".into(),
             ));
         }
     }
@@ -485,7 +485,7 @@ impl Core {
         let now = self.clock.now_ms();
         match event {
             Event::Gain { mic, db } => {
-                if self.settings.announce_gain {
+                if self.settings.gain_wanted(mic) {
                     self.pending_gain[mic.index()] = Some((db, now + GAIN_SETTLE_MS));
                 }
             }
@@ -518,7 +518,9 @@ impl Core {
     fn sync_reminders(&mut self) {
         let live = self.can_announce() && !self.silent && self.state.link == Link::Connected;
         let wanted = Mic::BOTH.map(|m| {
-            live && self.settings.reminder[m.index()] && self.state.mute(m) == MuteView::Muted
+            live && self.settings.announce_reminder
+                && self.settings.reminder[m.index()]
+                && self.state.mute(m) == MuteView::Muted
         });
         let interval = u64::from(self.settings.reminder_seconds) * 1_000;
         self.reminders.sync(self.clock.now_ms(), wanted, interval);

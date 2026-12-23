@@ -11,23 +11,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
     private var bridge: CoreBridge?
     private let engine = EngineSink()
     private let directory = CoreAudioDirectory()
-    private let speech = SpeechService.standard(appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
+    private var speech: SpeechService?
     private var player: AnnouncementPlayer?
     /// Only with the argument --latency-probe (see LatencyProbe.swift).
     private let probe: LatencyProbe? = CommandLine.arguments.contains("--latency-probe") ? LatencyProbe() : nil
     private var outputs: OutputManager?
     private var audioProblem: String?
     private var preparingVoices = false
-    private static let outputKey = "outputUID"
+    private var hub: SettingsHub?
+    private var hotkeys: HotkeyCenter?
+    private let loginItem: LoginItem = SystemLoginItem()
+    private var settingsWindow: SettingsWindowController?
+    private var infoWindows: [InfoWindowController] = []
+    private var silenced = false
+    private var firstRun = false
+    private var readyAfterTest = false
+    private var testAnnouncementID: UInt64?
+    private static let testText = "This is a test announcement."
+    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        installMainMenu()
         statusItem.menu = menu
         menu.delegate = self
-        let bridge = CoreBridge(store: SettingsStore.standard(), sink: self)
+        let store = SettingsStore.standard()
+        let storedText = store?.load()
+        let stored = storedText.flatMap { AppSettings(json: $0) } ?? AppSettings()
+        speech = SpeechService.standard(appVersion: version, voice: stored.voice, ratePercent: stored.ratePercent)
+        let bridge = CoreBridge(store: store, sink: self)
         bridge.onStatus = { [weak self] in self?.apply($0) }
         bridge.onProblems = { [weak self] in self?.problems = $0; self?.rebuildMenu() }
         self.bridge = bridge
+        let hub = SettingsHub(bridge: bridge)
+        self.hub = hub
         let outputs = OutputManager(
             sink: engine, directory: directory,
             report: { [weak bridge] in bridge?.outputChanged($0) },
@@ -38,19 +55,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         if let speech {
             let player = AnnouncementPlayer(
                 sink: probe.map { ProbingSink(engine, probe: $0) } ?? engine, phrases: speech,
-                done: { [weak bridge] in bridge?.announcementDone($0) }, probe: probe)
+                done: { [weak self, weak bridge] id in
+                    bridge?.announcementDone(id)
+                    DispatchQueue.main.async { self?.announcementFinished(id) }
+                }, probe: probe)
             self.player = player
-            bridge.onAnnouncementOnCoreQueue = { player.handle($0) }
+            bridge.onAnnouncementOnCoreQueue = { [weak self] info in
+                if info.text == AppDelegate.testText { DispatchQueue.main.async { self?.testAnnouncementID = info.id } }
+                player.handle(info)
+            }
         }
         engine.onConfigurationChange = { [weak outputs] in outputs?.configurationChanged() }
         directory.onChange = { [weak outputs] in outputs?.devicesChanged() }
         directory.startWatching()
-        let saved = UserDefaults.standard.string(forKey: AppDelegate.outputKey)
+        // The chosen output lives in the core settings. An old copy in the
+        // preferences is read once, moved, and deleted below.
+        let saved = LegacyOutputKey.launchUID(storedSettings: storedText, defaults: .standard)
         let initial = outputs.restore(uid: saved)
         if let saved { directory.watchAlive(uid: saved) }
         do {
             try bridge.start(initialOutput: initial)
             started = true
+            hub.reload()
+            LegacyOutputKey.migrate(defaults: .standard, hub: hub)
+            speech?.configure(voice: hub.settings.voice, ratePercent: hub.settings.ratePercent)
             preparingVoices = true
             speech?.startBuilding { [weak self] in DispatchQueue.main.async { self?.preparingVoices = false; self?.rebuildMenu() } }
         } catch {
@@ -58,10 +86,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
             apply(.failed)
             return
         }
+        let center = HotkeyCenter(registrar: CarbonHotkeys()) { [weak self] action in self?.perform(action) }
+        center.onFailureChange = { [weak self] in self?.rebuildMenu(); self?.settingsWindow?.refresh() }
+        hotkeys = center
+        hub.observe { [weak self] in self?.settingsChanged($0) }
+        settingsChanged(hub.settings)
         apply(.startup)
-        let center = NSWorkspace.shared.notificationCenter
-        center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.bridge?.sleep() }
-        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.bridge?.wake() }
+        let notifications = NSWorkspace.shared.notificationCenter
+        notifications.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.bridge?.sleep() }
+        notifications.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.bridge?.wake() }
+        if !hub.settings.welcomeSeen {
+            firstRun = true
+            hub.set("welcome_seen", true)
+            showWelcome()
+        }
+    }
+
+    /// Voice, rate, volumes and hotkeys follow the settings at once.
+    private func settingsChanged(_ s: AppSettings) {
+        speech?.configure(voice: s.voice, ratePercent: s.ratePercent)
+        player?.setLevels(tone: s.toneLevel, speech: s.speechLevel)
+        hotkeys?.apply(s.hotkeys)
+        rebuildMenu()
+    }
+
+    /// After the first output is chosen, the test announcement is followed by "Ready." (design.md section 8).
+    private func announcementFinished(_ id: UInt64) {
+        guard readyAfterTest, id == testAnnouncementID else { return }
+        readyAfterTest = false
+        player?.preview("Ready.")
+    }
+
+    private func installMainMenu() {
+        // Command+Comma, Command+W and Command+Q work while the app is active.
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        let settings = NSMenuItem(title: MenuSpec.settingsTitle, action: #selector(openSettingsFromMenu), keyEquivalent: ",")
+        settings.target = self
+        appMenu.addItem(settings)
+        appMenu.addItem(NSMenuItem(title: StatusText.quitTitle, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+        NSApp.mainMenu = main
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -94,68 +161,163 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
 
     func menuNeedsUpdate(_ menu: NSMenu) { rebuildMenu() }
 
-    private func line(_ text: String) -> NSMenuItem {
-        let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
-        item.isEnabled = false
-        return item
+    private var menuInputs: MenuInputs {
+        MenuInputs(status: status, problems: problems, audioProblem: audioProblem, preparingVoices: preparingVoices,
+                   started: started, outputRunning: outputs?.phase == .running, settings: hub?.settings ?? AppSettings(),
+                   outputs: CoreAudioDirectory.outputDevices(), chosenUID: outputs?.chosenUID, silenced: silenced,
+                   hotkeyProblems: hotkeys.map { Array($0.failed).sorted { $0.rawValue < $1.rawValue } } ?? [])
     }
 
     private func rebuildMenu() {
         menu.removeAllItems()
-        menu.addItem(line(StatusText.statusLine(status)))
-        if let firmware = StatusText.firmwareLine(status) { menu.addItem(line(firmware)) }
-        for problem in problems { menu.addItem(line(StatusText.problemLine(problem))) }
-        if let audioProblem { menu.addItem(line(audioProblem)) }
-        if preparingVoices { menu.addItem(line(StatusText.preparingVoices)) }
-        let speak = NSMenuItem(title: StatusText.speakStatusItemTitle(started: started), action: #selector(speakStatus), keyEquivalent: "")
-        speak.target = self
-        speak.isEnabled = started
-        menu.addItem(speak)
-        // design.md section 2: Output, then Test announcement.
-        menu.addItem(outputMenuItem())
-        let test = NSMenuItem(title: StatusText.testAnnouncementTitle, action: #selector(testAnnouncement), keyEquivalent: "")
-        test.target = self
-        test.isEnabled = started && outputs?.phase == .running
-        menu.addItem(test)
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: StatusText.quitTitle, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        let inputs = menuInputs
+        for item in menuItems(MenuSpec.entries(inputs), devices: inputs.outputs) { menu.addItem(item) }
     }
 
-    @objc private func speakStatus() { bridge?.requestStatusSpeech() }
-    @objc private func testAnnouncement() { bridge?.requestTestAnnouncement() }
-
-    private func outputMenuItem() -> NSMenuItem {
-        let item = NSMenuItem(title: StatusText.outputMenuTitle, action: nil, keyEquivalent: "")
-        let sub = NSMenu(title: StatusText.outputMenuTitle)
-        let none = NSMenuItem(title: StatusText.noOutputItem, action: #selector(chooseOutput(_:)), keyEquivalent: "")
-        none.target = self
-        none.state = outputs?.chosenUID == nil ? .on : .off
-        sub.addItem(none)
-        for device in CoreAudioDirectory.outputDevices() {
-            let entry = NSMenuItem(title: StatusText.outputItemTitle(device), action: #selector(chooseOutput(_:)), keyEquivalent: "")
-            entry.target = self
-            entry.representedObject = device
-            entry.state = outputs?.chosenUID == device.uid ? .on : .off
-            sub.addItem(entry)
+    private func menuItems(_ entries: [MenuEntry], devices: [OutputDevice]) -> [NSMenuItem] {
+        entries.map { entry in
+            switch entry {
+            case .separator:
+                return .separator()
+            case .line(let text):
+                let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+                item.isEnabled = false
+                return item
+            case .submenu(let title, let children):
+                let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                let sub = NSMenu(title: title)
+                for child in menuItems(children, devices: devices) { sub.addItem(child) }
+                item.submenu = sub
+                return item
+            case .action(let action, let title, let enabled, let checked, let shortcut):
+                var key = ""
+                if action == .openSettings { key = "," } else if action == .quit { key = "q" }
+                let item = NSMenuItem(title: title, action: #selector(menuAction(_:)), keyEquivalent: key)
+                if let shortcut, let c = HotkeyText.menuCharacter(shortcut.code) {
+                    item.keyEquivalent = c
+                    var mask: NSEvent.ModifierFlags = []
+                    if shortcut.mods & HotkeyCombo.command != 0 { mask.insert(.command) }
+                    if shortcut.mods & HotkeyCombo.shift != 0 { mask.insert(.shift) }
+                    if shortcut.mods & HotkeyCombo.control != 0 { mask.insert(.control) }
+                    if shortcut.mods & HotkeyCombo.option != 0 { mask.insert(.option) }
+                    item.keyEquivalentModifierMask = mask
+                }
+                item.target = self
+                item.isEnabled = enabled
+                if let checked { item.state = checked ? .on : .off }
+                var device: OutputDevice?
+                if case .chooseOutput(let uid?) = action { device = devices.first { $0.uid == uid } }
+                item.representedObject = ActionBox(action, device: device)
+                return item
+            }
         }
-        item.submenu = sub
-        return item
     }
 
-    @objc private func chooseOutput(_ sender: NSMenuItem) {
-        guard let device = sender.representedObject as? OutputDevice else {
-            UserDefaults.standard.removeObject(forKey: AppDelegate.outputKey)
+    final class ActionBox: NSObject {
+        let action: MenuAction
+        let device: OutputDevice?
+        init(_ action: MenuAction, device: OutputDevice? = nil) { self.action = action; self.device = device }
+    }
+
+    @objc private func menuAction(_ sender: NSMenuItem) {
+        guard let box = sender.representedObject as? ActionBox else { return }
+        switch box.action {
+        case .speakStatus: bridge?.requestStatusSpeech()
+        case .toggleSilence: toggleSilence()
+        case .toggleTones: hub?.set("tones", !(hub?.settings.tones ?? true))
+        case .toggleSpeech: hub?.set("speech", !(hub?.settings.speech ?? true))
+        case .announce(let kind): hub?.set(kind.key, !kind.isOn(hub?.settings ?? AppSettings()))
+        case .toggleReminder: toggleReminder()
+        case .chooseOutput: chooseOutput(box.device)
+        case .testAnnouncement: bridge?.requestTestAnnouncement()
+        case .openSettings: openSettings(atOutput: false)
+        case .openHelp: show(InfoWindowController.help())
+        case .openAbout: show(InfoWindowController.about(version: version))
+        case .quit: NSApp.terminate(nil)
+        }
+    }
+
+    private func toggleSilence() {
+        silenced.toggle()
+        bridge?.setSilenced(silenced)
+        rebuildMenu()
+    }
+
+    private func toggleReminder() {
+        let on = !(hub?.settings.reminderOn ?? false)
+        hub?.set(["reminder_host": on, "reminder_guest": on])
+    }
+
+    /// A global hotkey was pressed. None of them touches the device.
+    private func perform(_ action: HotkeyAction) {
+        switch action {
+        case .speakStatus: bridge?.requestStatusSpeech()
+        case .reminder: toggleReminder()
+        case .silence: toggleSilence()
+        }
+    }
+
+    // MARK: windows
+
+    private func show(_ controller: InfoWindowController) {
+        infoWindows.removeAll { $0.window?.isVisible != true }
+        infoWindows.append(controller)
+        NSApp.activate(ignoringOtherApps: true)
+        controller.showWindow(nil)
+        controller.window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func showWelcome() {
+        show(InfoWindowController.welcome { [weak self] in self?.openSettings(atOutput: true) })
+    }
+
+    @objc private func openSettingsFromMenu() { openSettings(atOutput: false) }
+
+    private func openSettings(atOutput: Bool) {
+        guard let hub else { return }
+        if settingsWindow == nil {
+            var actions = SettingsActions()
+            actions.outputs = { CoreAudioDirectory.outputDevices() }
+            actions.chosenUID = { [weak self] in self?.outputs?.chosenUID }
+            actions.chooseOutput = { [weak self] in self?.chooseOutput($0) }
+            actions.testAnnouncement = { [weak self] in self?.bridge?.requestTestAnnouncement() }
+            actions.testVoice = { [weak self] in self?.player?.preview("This is a test of the voice.") }
+            actions.recordingChanged = { [weak self] on in self?.hotkeys?.setSuspended(on) }
+            actions.hotkeyFailures = { [weak self] in self?.hotkeys?.failed ?? [] }
+            actions.openHelp = { [weak self] in self?.show(InfoWindowController.help()) }
+            actions.openPrivacy = { [weak self] in self?.show(InfoWindowController.privacy()) }
+            actions.voices = VoiceChoice.installed()
+            settingsWindow = SettingsWindowController(hub: hub, actions: actions, loginItem: loginItem, version: version)
+        }
+        guard let controller = settingsWindow else { return }
+        controller.refresh()
+        NSApp.activate(ignoringOtherApps: true)
+        controller.showWindow(nil)
+        controller.window?.makeKeyAndOrderFront(nil)
+        if atOutput { controller.focusOutput() }
+    }
+
+    /// The user picked an output, or none (nil), from the menu or Settings.
+    private func chooseOutput(_ device: OutputDevice?) {
+        guard let device else {
+            hub?.set("output_uid", "")
             audioProblem = nil
             outputs?.choose(nil)
             rebuildMenu()
             return
         }
         if device.isVocaster && !confirmVocasterOutput() { return }
-        UserDefaults.standard.set(device.uid, forKey: AppDelegate.outputKey)
+        hub?.set("output_uid", device.uid)
         audioProblem = nil
         directory.watchAlive(uid: device.uid)
         outputs?.choose(device.uid)
         rebuildMenu()
+        // First run: the test announcement, then "Ready." (design.md section 8).
+        if firstRun, outputs?.phase == .running {
+            firstRun = false
+            readyAfterTest = true
+            bridge?.requestTestAnnouncement()
+        }
     }
 
     /// Design section 8: the sheet that makes the user say yes to the

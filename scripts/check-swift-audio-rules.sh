@@ -15,6 +15,9 @@
 #   - the say command (any path or the bare name) outside SpeechRenderers.swift,
 #     or in that file without -o (say without -o speaks aloud),
 #   - Process( or NSTask outside SpeechRenderers.swift (no other way to run say).
+#   - APIs that need the Accessibility or Input Monitoring permission (event
+#     taps, global event monitors, key hooks): hotkeys use RegisterEventHotKey only,
+#   - a login item written by any route except SMAppService.mainApp.
 # A search that errors is a FAIL, never a PASS.
 # Usage: bash scripts/check-swift-audio-rules.sh [root]   (root defaults to the repository root)
 
@@ -52,6 +55,9 @@ scan "AVAudioEngine only in EngineSink.swift" '\bAVAudioEngine\b' '^macos/Source
 SAY='bin/say|["'"'"']say["'"'"']'
 scan "say only in SpeechRenderers.swift" "$SAY" '^macos/Sources/SpeechRenderers.swift:'
 scan "processes only started in SpeechRenderers.swift" '\bProcess[[:space:]]*\(|\bNSTask\b|posix_spawn' '^macos/Sources/SpeechRenderers.swift:'
+
+scan "no API that needs the Accessibility or Input Monitoring permission" 'CGEventTap|addGlobalMonitorForEvents|IOHIDManager|IOHIDRequestAccess|AXIsProcessTrusted|AXUIElement|CGRequestListenEventAccess'
+scan "login item only through SMAppService.mainApp" 'SMLoginItemSetEnabled|LSSharedFileList|LaunchAgents|SMAppService\.(loginItem|agent|daemon)'
 
 # In the one file that runs say, the output must go to a file.
 f="$dir/SpeechRenderers.swift"
