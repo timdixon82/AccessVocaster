@@ -47,3 +47,14 @@ Signed off. Commands 0 and 2 are classified as "initialise session, no setting c
 1. Tim decides finding 1; apply the redaction if option A.
 2. Sean adds the Linux line references; Jed signs.
 3. Then I recommend merge. I have not merged.
+
+## CI change verdict (2026-12-23)
+
+Pass, with one minor note. Checked the diff of .github/ and src/backend.py against security-review.md section 4.
+
+- Permissions: workflow default stays contents read. The new step adds none.
+- Actions: the new step uses no action, only python3 -m unittest. Existing actions stay pinned by full hash.
+- Token exposure: no secrets, no github.event text in run, no pull_request_target. The ci-archetype file holds one word, python-tool.
+- nosemgrep: justified. It names one rule, covers one line, and the reason is stated (Python 3.7 or later). Popen uses an argument list, no shell.
+- Minor, pre-existing, not in this diff: actions/checkout lacks persist-credentials: false (rule 4). Sean should add it.
+- Not merged, not committed.
