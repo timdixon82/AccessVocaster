@@ -57,10 +57,10 @@ No credentials, tokens, API keys, emails, phone numbers, serial numbers or MAC a
 
 Items that must not reach the public repo as written:
 
-1. macos/Info.plist: bundle identifier net.timdixon.vocasterfeedback.prototype. Personal domain. Change, or Tim decides.
+1. macos/Info.plist: bundle identifier the old personal-domain bundle identifier. Personal domain. Change, or Tim decides.
 2. HANDOVER.md line 15: home path ~/Code/VocasterFeedback and a description of Tim's computer. Line 7 names Tim and the publishing rules.
 3. HANDOVER.md line 26: /tmp build path, and the full-descriptor retrieval method.
-4. README.md line 9, DESIGN.md lines 26, 63, 66 and 69: first-name references and the machine model ("Tim's MacBook Pro", "Tim confirmed"). Remove or generalise. DESIGN.md also records Tim's device state and test notes.
+4. README.md line 9, DESIGN.md lines 26, 63, 66 and 69: first-name references and the machine model ("the author's laptop", "Tim confirmed"). Remove or generalise. DESIGN.md also records Tim's device state and test notes.
 5. src/MacApp.swift line 85: hard-coded /opt/homebrew/bin/python3. Not personal, but a fragility. Hand to Sean.
 6. Header lines "derived from" in the four C files (Part 1).
 7. research/register-map.tsv: vendor firmware descriptor, redistribution rights unverified. Hold back.
@@ -97,4 +97,4 @@ Check: before the commit, run Semgrep and a final grep for the personal strings 
 ## Questions for Tim
 
 - Keep or change the bundle identifier? Recommended: a neutral identifier such as one tied to the GitHub project name.
-- Are you content for the README and DESIGN.md to say "the author" in place of your name, and drop the MacBook model?
+- Are you content for the README and DESIGN.md to say "the author" in place of your name, and drop the machine model?
