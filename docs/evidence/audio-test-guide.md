@@ -1,6 +1,6 @@
 # Audio test guide for step 4b
 
-This guide is for Tim. It uses the keyboard only and is written for VoiceOver. It checks the sound side of AccessVocaster on your own Mac and Vocaster Two. The app only reads the Vocaster. Nothing in this guide changes a setting on the device. It is safe to stop at any step: press Command and Q in the app, or close Terminal. Do the steps in order. Write down what you heard or press the result keys the guide names; there is no result file.
+This guide is for Tim. It uses the keyboard only and is written for VoiceOver. It checks the sound side of AccessVocaster on your own Mac and Vocaster Two. The app only reads the Vocaster. Nothing in this guide changes a setting on the device. It is safe to stop at any step: press Command and Q in the app, or close Terminal. Do the steps in order. Write down what you heard; there is no result file.
 
 ## Before you start
 
