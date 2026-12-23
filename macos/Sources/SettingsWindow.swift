@@ -340,14 +340,14 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate, N
 
     func refreshLoginItem() {
         let status = loginItem.status
-        // Requires approval is registered, so the box is on; the value in words says the rest.
-        loginCheck.state = status == .off ? .off : .on
+        // Only a registered item is on (including requires approval); unavailable means nothing is registered.
+        loginCheck.state = status == .on || status == .requiresApproval ? .on : .off
         loginCheck.setAccessibilityValueDescription(LoginItemText.value(status))
         let help = LoginItemText.help(status)
         loginCheck.setAccessibilityHelp(help)
         loginHelp.stringValue = help ?? ""
         loginHelp.setAccessibilityLabel(help)
-        loginHelp.setAccessibilityElement(help?.isEmpty == false)
+        loginHelp.setAccessibilityElement(false) // the check box already speaks the help
         loginHelp.isHidden = help == nil
     }
 

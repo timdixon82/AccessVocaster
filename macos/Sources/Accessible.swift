@@ -65,7 +65,7 @@ func makeGroup(_ label: String, _ views: [NSView]) -> NSStackView {
 enum RecorderText {
     static let roleDescription = "shortcut recorder"
     static let help = "Press to record, Escape to cancel"
-    static let recording = "recording, press a shortcut with Command, Control or Option, or Escape to cancel"
+    static let recording = "recording"
     static let needsModifier = "Shortcut not set. Include Command, Control or Option, so it is not a single key."
     static let screenReaderKeys = "Shortcut not set. Control and Option together are the VoiceOver keys."
     static let conflict = "Shortcut not set. Another action already uses it."
@@ -134,6 +134,8 @@ final class ShortcutRecorder: NSView {
         guard words != spoken else { return }
         spoken = words
         setAccessibilityValue(words)
+        // No post while focus arrives or leaves: the focus announcement already speaks the value.
+        guard !focusMoving else { return }
         NSAccessibility.post(element: self, notification: .valueChanged)
     }
 
@@ -145,12 +147,18 @@ final class ShortcutRecorder: NSView {
 
     override var acceptsFirstResponder: Bool { true }
 
+    private var focusMoving = false
+
     override func becomeFirstResponder() -> Bool {
+        focusMoving = true
+        defer { focusMoving = false }
         startRecording()
         return true
     }
 
     override func resignFirstResponder() -> Bool {
+        focusMoving = true
+        defer { focusMoving = false }
         stopRecording()
         return true
     }

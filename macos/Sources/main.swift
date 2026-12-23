@@ -225,7 +225,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         case .chooseOutput: chooseOutput(box.device)
         case .testAnnouncement: bridge?.requestTestAnnouncement()
         case .openSettings: openSettings(atOutput: false)
-        case .openHelp: showWelcome()
+        case .openHelp: show(InfoWindowController.help())
+        case .openWelcome: showWelcome()
         case .openAbout: show(InfoWindowController.about(version: version))
         case .quit: NSApp.terminate(nil)
         }

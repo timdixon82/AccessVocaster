@@ -272,7 +272,7 @@ func runStep4cTests() {
         i.status = status(.running, mute: [.muted, .live], selection: 0)
         let e = MenuSpec.entries(i)
         same(titles(e), ["Host muted. Guest live. Selected: Host.", "Speak status", "-", "Announcements", "Reminder while muted: off", "Output",
-                         "Test announcement", "-", "Settings", "Help", "About AccessVocaster", "Quit AccessVocaster"], "menu order and words")
+                         "Test announcement", "-", "Settings", "Help", "Welcome", "About AccessVocaster", "Quit AccessVocaster"], "menu order and words")
         if case .submenu(_, let announce) = e[3] {
             same(titles(announce), ["Tones on", "Speech on", "Silence announcements for now", "Mute and unmute", "Gain", "Microphone selection", "Enhance",
                                     "Phantom power", "Auto Gain (experimental)", "Connection", "Bluetooth", "Reminder events"], "Announcements submenu")
@@ -435,6 +435,10 @@ func runStep4cTests() {
 
         let box = w.control(id: "launch_at_login") as! NSButton
         same(box.accessibilityValueDescription(), "off", "launch at login reads off")
+        login.status = .unavailable; w.refreshLoginItem()
+        same(box.state, .off, "unavailable means nothing is registered, so the box is off")
+        check(w.control(id: "launch_at_login") === box, "refresh keeps the same box")
+        login.status = .off; w.refreshLoginItem()
         box.state = .on; _ = box.sendAction(box.action, to: box.target)
         same(login.calls, [true], "ticking the box registers the login item")
         same(box.accessibilityValueDescription(), "on", "and the value follows the real status")
@@ -458,6 +462,7 @@ func runStep4cTests() {
         same(w.buttons[0].keyEquivalent, "\r", "Choose output is the default button")
         same(w.buttons[1].keyEquivalent, "\u{1b}", "Escape presses Close")
         check(w.heading.level == 1, "the window title is the one level 1 heading")
+        check(w.heading.takesFocus && w.window?.initialFirstResponder === w.heading, "focus starts on the heading")
         same(WindowText.welcomeParagraphs.count, 3, "three short paragraphs")
         check(WindowText.welcomeParagraphs[0].contains("It only reads the device. It never changes it."), "the reads-only wording")
         check(WindowText.welcomeParagraphs[2].contains("not made or endorsed by Focusrite"), "the independence statement")

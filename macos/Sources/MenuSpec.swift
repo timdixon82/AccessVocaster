@@ -56,7 +56,7 @@ enum MenuAction: Equatable {
     case toggleReminder
     /// nil is "No output".
     case chooseOutput(String?)
-    case testAnnouncement, openSettings, openHelp, openAbout, quit
+    case testAnnouncement, openSettings, openHelp, openWelcome, openAbout, quit
 }
 
 indirect enum MenuEntry {
@@ -95,6 +95,7 @@ struct MenuInputs {
 enum MenuSpec {
     static let settingsTitle = "Settings"
     static let helpTitle = "Help"
+    static let welcomeTitle = "Welcome"
     static let aboutTitle = "About AccessVocaster"
     static let announcementsTitle = "Announcements"
     static let tonesTitle = "Tones on"
@@ -141,6 +142,7 @@ enum MenuSpec {
         out.append(.separator)
         out.append(.action(.openSettings, title: settingsTitle, enabled: true, checked: nil, shortcut: nil))
         out.append(.action(.openHelp, title: helpTitle, enabled: true, checked: nil, shortcut: nil))
+        out.append(.action(.openWelcome, title: welcomeTitle, enabled: true, checked: nil, shortcut: nil))
         out.append(.action(.openAbout, title: aboutTitle, enabled: true, checked: nil, shortcut: nil))
         out.append(.action(.quit, title: StatusText.quitTitle, enabled: true, checked: nil, shortcut: nil))
         return out

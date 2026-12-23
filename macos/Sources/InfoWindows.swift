@@ -77,6 +77,7 @@ final class InfoWindowController: NSWindowController, NSWindowDelegate {
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 20, bottom: 20, right: 20)
         stack.translatesAutoresizingMaskIntoConstraints = false
         heading = HeadingField(title, level: 1)
+        heading.takesFocus = true
         stack.addArrangedSubview(heading)
         for (head, body) in sections {
             if let head { stack.addArrangedSubview(HeadingField(head, level: 2)) }
@@ -111,7 +112,7 @@ final class InfoWindowController: NSWindowController, NSWindowDelegate {
             stack.topAnchor.constraint(equalTo: flipped.topAnchor),
             stack.bottomAnchor.constraint(equalTo: flipped.bottomAnchor),
         ])
-        window.initialFirstResponder = buttons.first { $0.keyEquivalent == "\r" } ?? buttons.first
+        window.initialFirstResponder = heading
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
