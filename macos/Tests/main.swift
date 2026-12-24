@@ -742,6 +742,29 @@ do {
 }
 
 do {
+    // stopSound: cuts the sound, releases the queue once, and the next announcement plays.
+    let sink = NullSink(); sink.running = true
+    let source = FakeSource()
+    source.cached["Host muted."] = [0.1]
+    var done: [UInt64] = []
+    let player = AnnouncementPlayer(sink: sink, phrases: source, done: { done.append($0) })
+    player.handle(info(1, "Host muted."))
+    sink.calls = []
+    player.stopSound()
+    check(sink.calls.contains("cancel"), "stopSound cuts the sound that was playing")
+    same(done, [1], "stopSound reports the stopped announcement done exactly once")
+    sink.completions.removeFirst()()
+    same(done, [1], "the old completion arriving later does not report done again")
+    player.stopSound()
+    same(done, [1], "stopSound with nothing playing reports nothing")
+    sink.calls = []
+    player.handle(info(2, "Host muted."))
+    check(sink.calls.contains("play:11"), "the next announcement plays after a stop")
+    sink.completions.removeFirst()()
+    same(done, [1, 2], "and is reported done once heard")
+}
+
+do {
     // The latency probe keeps numbers only.
     let probe = LatencyProbe()
     check(probe.summary() == nil, "no measurements, no summary")
