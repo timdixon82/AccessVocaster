@@ -56,7 +56,7 @@ enum MenuAction: Equatable {
     case toggleReminder
     /// nil is "No output".
     case chooseOutput(String?)
-    case testAnnouncement, openSettings, openHelp, openWelcome, openAbout, quit
+    case testAnnouncement, rebuildPhrases, openSettings, openHelp, openWelcome, openAbout, quit
 }
 
 indirect enum MenuEntry {
@@ -102,6 +102,8 @@ enum MenuSpec {
     static let speechTitle = "Speech on"
     static let silenceTitle = "Silence announcements for now"
     static let noOutputTitle = "No output (silent)"
+    static let rebuildTitle = "Clear and rebuild spoken phrases"
+    static let rebuildBusyTitle = "Clear and rebuild spoken phrases: unavailable while voices are being prepared"
 
     static func reminderTitle(_ s: AppSettings) -> String {
         s.reminderOn ? "Reminder while muted: every \(s.reminderSeconds) seconds" : "Reminder while muted: off"
@@ -139,6 +141,8 @@ enum MenuSpec {
         out.append(.submenu(StatusText.outputMenuTitle, outputs))
         out.append(.action(.testAnnouncement, title: StatusText.testAnnouncementTitle, enabled: i.started && i.outputRunning,
                            checked: nil, shortcut: nil))
+        out.append(.action(.rebuildPhrases, title: i.preparingVoices ? rebuildBusyTitle : rebuildTitle,
+                           enabled: !i.preparingVoices, checked: nil, shortcut: nil))
         out.append(.separator)
         out.append(.action(.openSettings, title: settingsTitle, enabled: true, checked: nil, shortcut: nil))
         out.append(.action(.openHelp, title: helpTitle, enabled: true, checked: nil, shortcut: nil))
