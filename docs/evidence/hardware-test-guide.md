@@ -65,6 +65,10 @@ Expect "busy" with a plain sentence. Quit Hub. Expect "connected" again within t
 
 Play music through the Vocaster and record from it. Press Return to run 100 open and close cycles. Listen and check the recording for any dropout. The script asks: "Was the music and the recording free of any dropout, click or gap?" Type y for yes if you heard none, n if you heard one.
 
+Each cycle waits 2 seconds after the previous stop, starts the reader, and waits up to 5 seconds for a first snapshot. It then stops the reader with SIGINT, and with SIGTERM if the reader is still running 1 second later. A healthy reader releases the USB interface and exits by itself on either. The whole step takes about six minutes.
+
+At the end the script prints how many cycles reached connected. For each cycle that did not, it prints the last fault code the reader gave (for example timeout, or none if the reader printed no fault). Send those counts back with the result file. A cycle can fail and later cycles can still succeed, because the reader now retries a failed start by itself after 1, 2, 4, 8, then every 10 seconds.
+
 ### Step 11: Kill the reader
 
 The script stops the reader hard and starts a new one, as the app will. Expect "Reader restarted" once, within four seconds. The words "Reader restarted" come from the script, not from the app. The real supervision logic is tested in continuous integration with a fake reader. This step shows only that a killed reader frees the device and a new one can claim it.

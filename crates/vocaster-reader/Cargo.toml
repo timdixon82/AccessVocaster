@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [features]
 # Real USB through libusb (system dynamic library). On in the release build.
-rusb = ["vocaster-transport/rusb"]
+rusb = ["vocaster-transport/rusb", "dep:signal-hook"]
 # The simulated transport and --scenario. Never in the release bundle.
 sim = ["vocaster-transport/sim"]
 
@@ -25,6 +25,9 @@ sim = ["vocaster-transport/sim"]
 [dependencies]
 vocaster-protocol = { path = "../vocaster-protocol", version = "0.1.0" }
 vocaster-transport = { path = "../vocaster-transport", version = "0.1.0" }
+# Safe flag-setting signal handlers, so SIGINT and SIGTERM end the real reader
+# cleanly. No default features: no channel, no iterator, no mio.
+signal-hook = { version = "0.4", default-features = false, optional = true }
 
 # Test builds only: the simulated transport and the --scenario option.
 [dev-dependencies]

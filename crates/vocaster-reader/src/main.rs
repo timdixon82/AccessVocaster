@@ -65,15 +65,31 @@ fn run_scenario(path: &str) -> ExitCode {
 
 #[cfg(feature = "rusb")]
 fn run_real() -> ExitCode {
+    use std::sync::Arc;
+    use std::sync::atomic::AtomicBool;
     use vocaster_transport::RusbTransport;
     let mut reader = Reader::new(RusbTransport::new(), SystemClock::new());
-    loop {
+    // SIGINT and SIGTERM only set a flag. The reader then finishes the
+    // exchange in hand (at most 1 s), releases interface 3, closes the
+    // handle and exits 0, instead of dying in the middle of a transfer.
+    let stop = Arc::new(AtomicBool::new(false));
+    for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
+        if signal_hook::flag::register(signal, Arc::clone(&stop)).is_err() {
+            eprintln!("fault: signal_setup");
+            return ExitCode::from(2);
+        }
+    }
+    reader.set_stop_flag(stop);
+    while !reader.stopped() {
         let mut ok = true;
         reader.step(&mut |line| ok &= print_line(&line));
         if !ok {
+            reader.shutdown();
             return ExitCode::from(1);
         }
     }
+    reader.shutdown();
+    ExitCode::SUCCESS
 }
 
 #[cfg(not(feature = "rusb"))]
