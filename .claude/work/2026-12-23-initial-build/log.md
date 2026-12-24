@@ -100,3 +100,16 @@ PR 8 (native-app CI) and PR 9 (step 4b audio) merged (squash) with Tim approval.
 - [2026-12-23 23:03:58] subagent completed
 - [2026-12-23 23:07:09] subagent completed
 PR 11 (step 4c) merged (squash) with Tim approval. Debt: Swift silenced flag into core; Option-only hotkeys on macOS 15 unverified; count drops in diagnostics; Swift CodeQL; Dependabot PRs 1, 2, 10 need Jed review. Next: step 4d (pinned libusb tarball with SHA-256, bundle checks, unsigned dmg artifact; Jed reviews workflow). Tim hands-on: hardware guide, audio guide, settings guide.
+- [2026-12-23 23:33:31] subagent completed
+- [2026-12-24 00:25:19] subagent completed
+- [2026-12-24 00:36:05] subagent completed
+- [2026-12-24 00:39:33] subagent completed
+- [2026-12-24 07:53:03] subagent completed
+- [2026-12-24 07:53:47] subagent completed
+- [2026-12-24 07:54:02] subagent completed
+- [2026-12-24 07:55:15] subagent completed
+- [2026-12-24 08:03:37] subagent completed
+- [2026-12-24 08:04:11] subagent completed
+- [2026-12-24 08:04:31] subagent completed
+- [2026-12-24 08:09:25] subagent completed
+- 2026-12-24: PR 12 (template sync 1.16.7, CodeQL rust mapping restored, backport candidate recorded) and PR 13 (step 4d, unsigned arm64 dmg artifact; Jed, Jacob, Carol passed, 14 checks green) merged on Tim's approval. Open: Dependabot PRs 1, 10, 14 (14 replaces 2; needs Jed review); Sean tasks: bundle id drift, Swift CodeQL, x86_64 slice, 30 s drop count, sim scenario via app; clean-machine test needs Tim; architecture.md libusb file name fixed.

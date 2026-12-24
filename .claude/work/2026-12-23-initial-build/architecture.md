@@ -184,7 +184,7 @@ Mac app bundle layout:
 
 - `Contents/MacOS/AccessVocaster` (Swift front end, links the core library).
 - `Contents/Helpers/accessvocaster-reader` (Rust helper).
-- `Contents/Frameworks/libusb-1.0.dylib` (LGPL, built from pinned source, install name rewritten to a path relative to the bundle).
+- `Contents/Frameworks/libusb-1.0.0.dylib` (LGPL, built from pinned source, install name rewritten to a path relative to the bundle).
 - Resources: tones are generated in code. No speech files are shipped.
 
 Rules:
