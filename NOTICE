@@ -15,7 +15,8 @@ Third-party components
 libusb 1.0.30 (LGPL-2.1 or later), Copyright the libusb contributors, is
 linked dynamically by the device reader and shipped as the separate file
 Contents/Frameworks/libusb-1.0.0.dylib in the macOS app bundle. It is not part
-of this repository. The full licence text is in the libusb source below
+of this repository. The Mac app and this library are built for Apple silicon
+(arm64) only. The full licence text is in the libusb source below
 (COPYING) and at https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
 
 This program is distributed in the hope that it will be useful, but WITHOUT

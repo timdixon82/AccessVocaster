@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the relocatable Mac app bundle (arm64) with the pinned libusb.
+# Builds the relocatable Mac app bundle (Apple silicon, arm64 only) with the pinned libusb.
 #   sh packaging/macos/build-bundle.sh          release bundle: build/package/AccessVocaster.app
 #   sh packaging/macos/build-bundle.sh test     test stage: build/package-test/ holds a reader
 #                                               built with the sim feature, for the smoke test only

@@ -35,7 +35,7 @@ Build script: https://github.com/timdixon82/AccessVocaster/blob/main/packaging/m
 Replacement steps are in NOTICE.txt.
 EOF
 cat > build/dmg-staging/READ-ME-FIRST.txt <<EOF
-AccessVocaster $version, for Apple Silicon Macs (arm64), macOS $MIN_MACOS or later.
+AccessVocaster $version, for Apple silicon Macs only (arm64; there is no Intel build), macOS $MIN_MACOS or later.
 
 1. Drag AccessVocaster into the Applications folder.
 2. This app is not notarised, so macOS asks before the first open. The steps

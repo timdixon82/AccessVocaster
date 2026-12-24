@@ -9,7 +9,7 @@ set -eu
 cd "$(dirname "$0")/.."
 # The oldest macOS the app supports (Q19). Rust and Swift are built for it.
 export MACOSX_DEPLOYMENT_TARGET=13.0
-target="$(uname -m)-apple-macos13.0"
+target="arm64-apple-macos13.0"  # Apple silicon only, by decision
 frameworks="-framework AppKit -framework Foundation -framework AVFoundation -framework CoreAudio -framework AudioToolbox -framework Carbon -framework ServiceManagement"
 cargo build --locked --release -p accessvocaster-ffi
 lib=target/release

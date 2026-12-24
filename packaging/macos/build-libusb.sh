@@ -1,12 +1,11 @@
 #!/bin/sh
-# Builds the pinned libusb for macOS (arm64) from the official release tarball.
+# Builds the pinned libusb for macOS (Apple silicon, arm64 only) from the official release tarball.
 #   sh packaging/macos/build-libusb.sh <output-dir>
 # The tarball is downloaded into a fresh folder, checked against the SHA-256 in
 # libusb.lock (a mismatch stops the build), unpacked and built there, and
 # installed into <output-dir>. The dynamic library is given the install name
 # @rpath/libusb-1.0.0.dylib so the app bundle can carry it. This script is the
 # "build script" that NOTICE points to for the LGPL source offer.
-# shortcut: arm64 only; add an x86_64 build and a lipo step when that slice is tested.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=config.sh
