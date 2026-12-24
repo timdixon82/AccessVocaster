@@ -1,0 +1,75 @@
+# Builds the unsigned (ad-hoc signed) macOS package: a disk image for Apple
+# Silicon, with the pinned libusb inside the bundle. Step 4d, Tier 2.
+#
+# What it does: builds libusb from the pinned, checksum-verified source, builds
+# the reader against it only, builds the app, runs the nine bundle checks,
+# makes the disk image and its SHA-256 file, and uploads both as a workflow
+# artifact with a short retention. It creates no release, no tag and no draft.
+#
+# Security rules followed (security-review.md sections 3 and 4): read-only
+# token and no other scope, no secrets, pull_request trigger (never
+# pull_request_target) plus manual dispatch, action pinned by full commit hash,
+# no persisted checkout credentials, no event text in run: scripts, no cache
+# restore, --locked builds. The runner label is pinned to a version (macos-15,
+# Apple Silicon), not macos-latest. The package is not signed or notarised:
+# that is a later step with a protected environment.
+#
+# Homebrew libusb is installed on purpose, to prove the reader does not pick it
+# up: check-bundle.sh fails on any /opt/homebrew path or non-bundle link.
+
+name: Package macOS
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  package:
+    name: Disk image (arm64) on macos-15
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Install pkgconf, and Homebrew libusb as a decoy the build must ignore
+        run: brew install pkgconf libusb
+      - name: Shell script lint
+        run: shellcheck -x packaging/macos/*.sh
+      - name: Build the release bundle with the pinned libusb
+        run: sh packaging/macos/build-bundle.sh
+      - name: Build the sim test stage for the smoke test
+        run: sh packaging/macos/build-bundle.sh test
+      - name: Bundle checks (all nine)
+        run: bash packaging/macos/check-bundle.sh
+      - name: Make the disk image and checksum
+        run: sh packaging/macos/make-dmg.sh
+      - name: Record the checksum in the job summary
+        run: |
+          {
+            echo "### Disk image checksum (SHA-256)"
+            echo '```'
+            cat build/dist/*.sha256
+            echo '```'
+            echo "Unsigned: ad-hoc signed only, not notarised. Not yet tested on a clean machine."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the disk image and checksum (workflow artifact only)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: AccessVocaster-macos-arm64-dmg
+          path: |
+            build/dist/*.dmg
+            build/dist/*.sha256
+          retention-days: 7
+          if-no-files-found: error

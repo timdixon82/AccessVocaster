@@ -30,7 +30,7 @@ On untested firmware the app reads only the fields confirmed on hardware: Host m
 - No test has yet been run with VoiceOver or JAWS speech together with this app.
 - If you play announcements through the Vocaster itself, they can reach a call or recording. Choose a separate output, such as headphones on your computer.
 - The current Mac build needs libusb and the Xcode command-line tools to build. It runs on the Rust core and the Rust reader, with no Python. A relocatable build with a pinned libusb is planned.
-- Pending: a packaged install. Today the app must be built from source. A ready-made macOS package, so that you do not need to build it, is planned (step 6 of the build plan). This text will be reworded when that lands.
+- A ready-made disk image for Apple Silicon Macs is built by the project's continuous integration (see Install and first open). It has not yet been tested on a clean machine.
 - The app is ad-hoc signed only. It is not notarised.
 
 ## Privacy
@@ -47,6 +47,22 @@ Quit the app and delete it. To remove everything it stored, delete these, which 
 - The settings file, which holds the chosen output identifier and your shortcuts: the `AccessVocaster` folder in `~/Library/Application Support`.
 - The old preferences from an earlier test build, only if you ran one: run `defaults delete org.accessvocaster.app` in Terminal. The app deletes its old output key itself on first launch.
 - The login item, only if you turned on Launch at login: turn it off in AccessVocaster Settings first, or remove it in System Settings, General, Login Items.
+
+## Install and first open
+
+The disk image is built by the Package macOS workflow and is a workflow artifact for now, not a release. It is for Apple Silicon Macs only (arm64); the file name says so. Minimum macOS version: 13.0. It has not yet been tested on a clean machine.
+
+The app is ad-hoc signed, not signed with a developer identity and not notarised. macOS therefore asks before the first open. The risk is that you are trusting this download without Apple's check, so verify it first.
+
+1. Check the download. In Terminal, run `shasum -a 256` followed by the path of the `.dmg` file, and compare the result with the text in the `.sha256` file that came with it. They must match exactly.
+2. Open the disk image and drag AccessVocaster into Applications.
+3. First open, by right-click: in Finder, select AccessVocaster in Applications, open its context menu (Control with Return, or the right-click key), choose Open, then choose Open in the dialog. You only need to do this once.
+4. If that route is refused, use the keyboard route: try to open the app once so macOS records it, then open System Settings, Privacy and Security, move to the Security section, find the message about AccessVocaster and choose Open Anyway. Confirm with your password.
+5. Do not turn off Gatekeeper and do not strip quarantine flags with Terminal. Neither is needed.
+
+To uninstall, follow Remove the app and its data below: turn off Launch at login, quit the app, delete the app, the settings folder and the speech folder.
+
+Build details for reviewers: the package holds `Contents/Helpers/accessvocaster-reader` and `Contents/Frameworks/libusb-1.0.0.dylib`, a libusb built from a pinned source release (see `packaging/macos/libusb.lock`). The hardened runtime is off until the signing decision (Q29). The bundle identifier is a placeholder until it is set.
 
 ## Build and test
 

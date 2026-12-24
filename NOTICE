@@ -12,10 +12,28 @@ copied into this project.
 
 Third-party components
 
-libusb (LGPL-2.1 or later) is linked dynamically by the device reader. It is
-not part of this repository. When release builds bundle libusb, this file will
-record the exact version, the licence text and a link to the corresponding
-source and build script.
+libusb 1.0.30 (LGPL-2.1 or later), Copyright the libusb contributors, is
+linked dynamically by the device reader and shipped as the separate file
+Contents/Frameworks/libusb-1.0.0.dylib in the macOS app bundle. It is not part
+of this repository. The full licence text is in the libusb source below
+(COPYING) and at https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY, without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more
+details.
+
+Source for the exact libusb in the package:
+https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2
+(SHA-256 fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf,
+recorded in packaging/macos/libusb.lock). The script that builds it is
+packaging/macos/build-libusb.sh in this repository.
+
+Replacing libusb: the library is a separate file. To use a modified or newer
+libusb, build it with the install name @rpath/libusb-1.0.0.dylib, replace the
+file inside AccessVocaster.app/Contents/Frameworks, then sign the app again
+ad hoc with: codesign --force --sign - on the library, then on the helper in
+Contents/Helpers, then on the app (inside out, never with --deep).
 
 Focusrite and Vocaster are trademarks of their owners. This project is
 independent and is not endorsed by Focusrite.
