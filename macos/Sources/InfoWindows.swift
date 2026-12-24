@@ -32,8 +32,14 @@ enum WindowText {
     ]
 
     static func aboutBody(version: String) -> String {
-        "AccessVocaster \(version), for macOS 13 or later. \(architecture). AccessVocaster is independent and is not made or endorsed by Focusrite. It reads state and never changes a setting on the device."
+        "AccessVocaster \(version), for macOS 13 or later. \(architecture). AccessVocaster is independent and is not made or endorsed by Focusrite. It reads state and never changes a setting on the device.\n\(authorLine)\nProject page: \(projectDisplay)\n\(linkNote)"
     }
+
+    static let authorLine = "Created by Tim Dixon."
+    static let projectDisplay = "github.com/timdixon82/AccessVocaster"
+    static let projectURL = URL(string: "https://github.com/timdixon82/AccessVocaster")!
+    static let openProject = "Open project page on GitHub"
+    static let linkNote = "The app itself never connects to the network. The button only asks your browser to open the page when you choose it."
 
     static let architecture = "Built for Apple silicon only"
 
@@ -154,7 +160,8 @@ final class InfoWindowController: NSWindowController, NSWindowDelegate {
     static func about(version: String) -> InfoWindowController {
         var controller: InfoWindowController?
         let c = InfoWindowController(title: WindowText.aboutTitle, sections: [(nil, WindowText.aboutBody(version: version))],
-                                     buttons: [Button(title: WindowText.close) { controller?.close() }])
+                                     buttons: [Button(title: WindowText.openProject) { NSWorkspace.shared.open(WindowText.projectURL) },
+                                               Button(title: WindowText.close) { controller?.close() }])
         controller = c
         return c
     }
