@@ -133,6 +133,24 @@ final class PhraseCache {
         return samples
     }
 
+    /// Delete the stored phrases of this cache, and nothing else. Only
+    /// regular files ending in .pcm directly inside the cache folder are
+    /// removed. Links, other files, other folders and the folder itself stay,
+    /// and the folder is skipped if it is a link. Returns how many went.
+    @discardableResult
+    func clear() -> Int {
+        lock.lock(); memory = [:]; lock.unlock()
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .isDirectoryKey]
+        guard let folder = try? directory.resourceValues(forKeys: keys), folder.isSymbolicLink != true, folder.isDirectory == true,
+              let items = try? files.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys)) else { return 0 }
+        var removed = 0
+        for url in items where url.pathExtension == "pcm" {
+            guard let v = try? url.resourceValues(forKeys: keys), v.isSymbolicLink != true, v.isRegularFile == true else { continue }
+            if (try? files.removeItem(at: url)) != nil { removed += 1 }
+        }
+        return removed
+    }
+
     func isReady(_ text: String) -> Bool { files.fileExists(atPath: file(for: text).path) }
 
     /// Render the missing phrases one at a time, in order, on `queue`. Calls

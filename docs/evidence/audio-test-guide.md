@@ -34,6 +34,17 @@ Expected: the Preparing voices line disappears and does not come back. No sound 
 
 If the line never goes away after ten minutes, stop and note it. That means the voice could not make phrases. The app still works with tones, and phrases are spoken live if they can be.
 
+### Clear and rebuild the spoken phrases
+
+1. After the build is done, choose an output (see step 5) so you can hear speech. Open the menu and press Down arrow to "Clear and rebuild spoken phrases", just after "Test announcement". Press Return.
+2. Open the menu again straight away. Listen for the "Preparing voices" line, and for the item now reading "Clear and rebuild spoken phrases: unavailable while voices are being prepared". Close the menu with Escape.
+3. Change a gain or press Speak status while it builds. Tones must still play. Speech may start a little late.
+4. When the build ends, VoiceOver says "Spoken phrases rebuilt." No sound plays for it. Open the menu: the line is gone and the item is on again.
+
+Expected: any speech playing stops when you press the item. The item cannot be used twice at once. The settings file is not changed.
+
+Write down: no spoken completion, the item still on during the build, or tones going silent.
+
 ## Step 3: VoiceOver on the Output submenu
 
 1. Open the menu. Press Down arrow to the item "Output" and press Right arrow to open its list.

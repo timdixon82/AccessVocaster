@@ -270,6 +270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         case .toggleReminder: toggleReminder()
         case .chooseOutput: chooseOutput(box.device)
         case .testAnnouncement: bridge?.requestTestAnnouncement()
+        case .rebuildPhrases: rebuildPhrases()
         case .openSettings: openSettings(atOutput: false)
         case .resetSettings: resetAllSettings()
         case .openHelp: show(InfoWindowController.help())
@@ -283,6 +284,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         silenced.toggle()
         bridge?.setSilenced(silenced)
         rebuildMenu()
+    }
+
+    /// Stop what is playing, delete the stored phrases and make them again.
+    /// The menu shows the Preparing voices line until it is done, then the
+    /// finish is announced through the accessibility route, with no sound.
+    private func rebuildPhrases() {
+        guard let speech, !preparingVoices else { return }
+        player?.stopSound()
+        let started = speech.clearAndRebuild { [weak self] in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.preparingVoices = false
+                self.rebuildMenu()
+                NSAccessibility.post(element: self.statusItem.button ?? NSApp as Any, notification: .announcementRequested,
+                                     userInfo: [.announcement: StatusText.phrasesRebuilt,
+                                                .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+            }
+        }
+        if started { preparingVoices = true; rebuildMenu() }
     }
 
     private func toggleReminder() {

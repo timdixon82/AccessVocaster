@@ -272,7 +272,7 @@ func runStep4cTests() {
         i.status = status(.running, mute: [.muted, .live], selection: 0)
         let e = MenuSpec.entries(i)
         same(titles(e), ["Host muted. Guest live. Selected: Host.", "Speak status", "-", "Announcements", "Reminder while muted: off", "Output",
-                         "Test announcement", "-", "Settings", "Reset all settings to defaults", "Help", "Welcome", "About AccessVocaster", "Quit AccessVocaster"], "menu order and words")
+                         "Test announcement", "Clear and rebuild spoken phrases", "-", "Settings", "Reset all settings to defaults", "Help", "Welcome", "About AccessVocaster", "Quit AccessVocaster"], "menu order and words")
         if case .submenu(_, let announce) = e[3] {
             same(titles(announce), ["Tones on", "Speech on", "Silence announcements for now", "Mute and unmute", "Gain", "Microphone selection", "Enhance",
                                     "Phantom power", "Auto Gain (experimental)", "Connection", "Bluetooth", "Reminder events"], "Announcements submenu")
@@ -283,6 +283,11 @@ func runStep4cTests() {
             if case .action(_, _, _, let checked, _) = outs[0] { same(checked, true, "no output is the checked radio by default") }
         } else { check(false, "the sixth entry is the Output submenu") }
         if case .action(_, _, let enabled, _, _) = e[6] { same(enabled, false, "Test announcement is off with no running output") }
+        if case .action(let a, _, let enabled, _, _) = e[7] { check(a == .rebuildPhrases && enabled, "the rebuild item is on when no build runs") }
+        var preparing = i; preparing.preparingVoices = true
+        if case .action(_, let t, let enabled, _, _) = MenuSpec.entries(preparing).first(where: { $0.title?.hasPrefix("Clear and rebuild") == true })! {
+            check(!enabled && t.contains("unavailable while voices are being prepared"), "the rebuild item is off, and says why, while voices are prepared")
+        }
         var on = i
         on.settings.reminderHost = true; on.settings.reminderSeconds = 45; on.outputRunning = true; on.chosenUID = "u1"
         let e2 = MenuSpec.entries(on)
@@ -294,6 +299,9 @@ func runStep4cTests() {
         var failed = i
         failed.hotkeyProblems = [.speakStatus]
         check(titles(MenuSpec.entries(failed)).contains("Speak status: Hotkey unavailable: used by another app"), "a refused hotkey is a line of text in the menu")
+        check(!titles(MenuSpec.entries(i)).contains(StatusText.welcomeProblem), "no welcome problem line when the welcome opened")
+        var noWelcome = i; noWelcome.welcomeProblem = true
+        check(titles(MenuSpec.entries(noWelcome)).contains("The welcome window could not open. Choose Welcome in this menu."), "a welcome window that could not open is a line of text in the menu")
         var notStarted = i; notStarted.started = false
         if case .action(_, let t, let enabled, _, _) = MenuSpec.entries(notStarted)[1] { check(t.contains("unavailable") && !enabled, "Speak status says why it cannot speak") }
         same(AnnounceKind.allCases.count, 9, "nine announcement switches")
@@ -556,4 +564,75 @@ func runStep4cTests() {
         check(MenuSpec.entries(MenuInputs(started: false)).contains { if case .action(.resetSettings, _, let e, _, _) = $0 { return !e } else { return false } }, "reset waits for the core to start")
         b.shutdown()
     }
+
+// MARK: clear and rebuild spoken phrases
+
+do {
+    let root = tmp.appendingPathComponent("clear/phrases", isDirectory: true)
+    let key = CacheKey(voice: "v", rate: 0.5, language: "en-GB", appVersion: "0.1.0")
+    let synth = FakeSynth()
+    let cache = PhraseCache(root: root, key: key, synth: synth)
+    buildCache(cache, texts: ["Host live.", "Host muted."])
+    let fm = FileManager.default
+    let outside = tmp.appendingPathComponent("clear/outside.pcm")
+    try? Data([1, 2]).write(to: outside)
+    let target = tmp.appendingPathComponent("clear/target.pcm")
+    try? Data([3, 4]).write(to: target)
+    let link = cache.directory.appendingPathComponent("link.pcm")
+    try? fm.createSymbolicLink(at: link, withDestinationURL: target)
+    let note = cache.directory.appendingPathComponent("notes.txt")
+    try? Data([5]).write(to: note)
+    let sub = cache.directory.appendingPathComponent("inner", isDirectory: true)
+    try? fm.createDirectory(at: sub, withIntermediateDirectories: true)
+    let innerFile = sub.appendingPathComponent("x.pcm")
+    try? Data([6]).write(to: innerFile)
+    same(cache.clear(), 2, "clear removes the two stored phrases")
+    check(!cache.isReady("Host live.") && cache.samples(for: "Host live.") == nil, "the phrases are gone, also from memory")
+    check(fm.fileExists(atPath: outside.path), "a file outside the cache folder is left alone")
+    check(fm.fileExists(atPath: target.path), "the target of a symlink is left alone")
+    check((try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil, "the symlink itself is left alone")
+    check(fm.fileExists(atPath: note.path) && fm.fileExists(atPath: innerFile.path), "other files and folders in the cache folder stay")
+
+    // A cache folder that is itself a link is not followed.
+    let realDir = tmp.appendingPathComponent("clear/real", isDirectory: true)
+    try? fm.createDirectory(at: realDir, withIntermediateDirectories: true)
+    let victim = realDir.appendingPathComponent("v.pcm")
+    try? Data([7]).write(to: victim)
+    let root2 = tmp.appendingPathComponent("clear/phrases2", isDirectory: true)
+    try? fm.createDirectory(at: root2, withIntermediateDirectories: true)
+    let key2 = CacheKey(voice: "w", rate: 0.5, language: "en-GB", appVersion: "0.1.0")
+    let linked = PhraseCache(root: root2, key: key2, synth: FakeSynth())
+    try? fm.createSymbolicLink(at: linked.directory, withDestinationURL: realDir)
+    same(linked.clear(), 0, "a cache folder that is a link is not followed")
+    check(fm.fileExists(atPath: victim.path), "and what it points to is untouched")
+}
+
+do {
+    let root = tmp.appendingPathComponent("clear2/phrases", isDirectory: true)
+    let key = CacheKey(voice: "v", rate: 0.5, language: "en-GB", appVersion: "0.1.0")
+    let synth = FakeSynth()
+    let cache = PhraseCache(root: root, key: key, synth: synth)
+    let service = SpeechService(cache: cache, live: FakeSynth())
+    let first = DispatchSemaphore(value: 0)
+    service.startBuilding { first.signal() }
+    check(first.wait(timeout: .now() + 20) == .success, "the first build finishes")
+    let before = synth.calls.count
+    same(before, PhraseCatalog.texts.count, "the first build made every phrase")
+
+    // A rebuild deletes and makes every phrase again, and says when it is done.
+    let done = DispatchSemaphore(value: 0)
+    var finishes = 0
+    check(service.clearAndRebuild { finishes += 1; done.signal() }, "a rebuild starts when nothing is running")
+    check(!service.clearAndRebuild { finishes += 1 }, "a second request while one runs does nothing")
+    check(done.wait(timeout: .now() + 20) == .success, "the rebuild finishes")
+    same(synth.calls.count - before, PhraseCatalog.texts.count, "every phrase is made again, once")
+    same(finishes, 1, "the finish is reported once")
+    check(cache.isReady("Host live."), "the phrases are back")
+
+    // After it finishes, another rebuild is allowed.
+    let again = DispatchSemaphore(value: 0)
+    check(service.clearAndRebuild { again.signal() }, "a rebuild can start again after one finished")
+    check(again.wait(timeout: .now() + 20) == .success, "and finishes")
+    same(StatusText.phrasesRebuilt, "Spoken phrases rebuilt.", "the finish words")
+}
 }

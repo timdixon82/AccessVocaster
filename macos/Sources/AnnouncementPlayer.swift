@@ -79,6 +79,14 @@ final class AnnouncementPlayer {
         sink.cancelPlayback()
     }
 
+    /// Stop the sound now and release the core's queue, so the next
+    /// announcement is not held back. Nothing is played again.
+    func stopSound() {
+        lock.lock(); generation += 1; let stopped = current; current = nil; cut = nil; lock.unlock()
+        sink.cancelPlayback()
+        if let stopped { done(stopped.id) }
+    }
+
     /// The engine restarted on the same output after a flush: play the
     /// announcement that was cut, so the core's queue is released as soon as
     /// it is heard and not after the 30 second limit.

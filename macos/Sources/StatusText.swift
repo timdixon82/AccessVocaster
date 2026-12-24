@@ -108,6 +108,7 @@ enum StatusText {
 
     /// Audio lines. State first, then what to do.
     static let preparingVoices = "Preparing voices. Until they are ready, speech may start a little late."
+    static let phrasesRebuilt = "Spoken phrases rebuilt."
     static let outputMenuTitle = "Output"
     static let testAnnouncementTitle = "Test announcement"
     static let bluetoothNote = "Bluetooth: delay cannot be removed"
