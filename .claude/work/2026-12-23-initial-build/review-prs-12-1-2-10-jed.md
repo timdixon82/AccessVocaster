@@ -61,3 +61,95 @@ Diff scope: one line per pin in ci.yml, codeql.yml, deploy.yml, release.yml. Per
 The diff does not touch actions/checkout, upload-artifact or the packaging workflow.
 CodeQL: the native-app to rust mapping is intact on the PR branch codeql.yml (checked via the contents API). The local working copy is stale and lacks it, so main must be updated after merge.
 CI: all 13 checks pass, including semgrep, trivy, gitleaks, dependency-review and rust.
+
+## PR 15
+
+Head bbc2e60, branch step-4e-followups. Verdict: pass, with two non-blocking notes.
+
+### Security
+Runner pin: analyze-swift uses macos-15 (Apple silicon), not macos-latest. Timeout 45 minutes.
+Hash pins: checkout 3d3c42e5 matches tag v7.0.1. codeql-action 536ab0cf matches v4.39.7 after dereferencing the annotated tag. Both verified through the GitHub API.
+Permissions: inherits the workflow level actions read, contents read, security-events write. That is the minimum CodeQL needs. persist-credentials is false on the new checkout.
+Run steps: no event text or untrusted expressions. The archetype step reads only a repository file.
+Triggers: push to main and weekly schedule only, no pull_request, so no fork or untrusted code runs. The job is gated on the repository being public, and its steps on ci-archetype native-app.
+Rust job and the native-app to rust mapping are untouched.
+Manual build: sh macos/build.sh needs no secrets. Network use is crates.io through cargo --locked, and the toolchain from rust-toolchain.toml. It ad-hoc signs with "-" and uses no identity. It builds only code on main.
+
+### Intel removal
+Compared origin/main to the branch. Changes in packaging/macos are comments and the READ-ME-FIRST wording only. The uname -m guards against ARCH in build-bundle.sh and build-libusb.sh remain. check-bundle.sh is not in the diff, so all nine checks are unchanged. build.sh now fixes target arm64-apple-macos13.0. InfoWindows.swift drops the arch conditional for a constant string. No Intel code path is left to check.
+
+### Text accuracy
+README, NOTICE, About and READ-ME-FIRST all say Apple silicon only, arm64, no Intel build. Consistent. No personal data.
+
+### Notes (non-blocking)
+1. The Swift job does not run on pull requests, so it is first exercised after merge. build.sh links libusb through pkg-config, which the macos-15 image may lack. If the first run fails, add a pinned libusb install step. Sean to watch the first run on main.
+2. Job-level permissions are not narrowed. Acceptable, as the workflow level is already minimal.
+
+### Architectural conformance (Jacob not dispatched)
+Bundle layout is unchanged: Contents/MacOS, Contents/Helpers and Contents/Frameworks hold the same items, and no rpath or install name changes. The libusb install name stays @rpath/libusb-1.0.0.dylib. The change only narrows the supported architecture to arm64 and adds a read-only analysis job. It conforms.
+
+CI at review: 12 of 14 checks pass. Mac app (Swift tests) and rust were pending.
+
+## PR 16
+
+Fix Swift CodeQL build tracing, head d2bbdb2. Verdict: pass, with one minor note.
+
+### Checks
+- No temporary lines remain. The final head has no pull_request or workflow_dispatch trigger (on: is push to main and weekly schedule only), no upload: never and no debug: true. The last commit removed them.
+- The bash copy is made at RUNNER_TEMP, a per-job private directory on an ephemeral runner, not a world-writable path. It is run from that same path. No event text, input or user-controlled value is used in the run block (no github.event expressions).
+- xcrun --find swiftc and --show-sdk-path read the runner toolchain only. SWIFTC, SWIFTFLAGS and SDKROOT are set inline for that one command, from fixed literals and xcrun output. Event text cannot reach them.
+- build.sh: with SWIFTC and SWIFTFLAGS unset, swiftc defaults to swiftc and extra to empty. The quoted "$swiftc" expands to the same program, and the unquoted $extra expands to nothing, so the commands are identical in argument list. The unquoted $extra is intended word splitting of a fixed flag; no untrusted source sets it in CI.
+- Packaging: rust.yml still calls sh macos/build.sh test and sh macos/build.sh, unchanged. Only codeql.yml and macos/build.sh are in the diff.
+- Permissions (actions read, contents read, security-events write), all hash pins, the Rust analyze job and the native-app to rust mapping are untouched.
+- -disable-bridging-pch appears only in the codeql.yml run line, passed through SWIFTFLAGS. It is not in build.sh defaults.
+- No personal data in the diff. Commit trailers carry only a noreply address and a session link.
+
+### Minor note
+- The header comment in codeql.yml (line 26) still says sh macos/build.sh. Cosmetic; no action needed to merge.
+- build.sh now runs under bash 3.2 (copied macOS bash) in CodeQL rather than sh. The script uses plain POSIX constructs, so no failure is expected.
+
+### CI state and failure risk
+At review: 9 of 14 checks pass (Pa11y and axe, Playwright, macos-15 core tests, build, dependency-review, gitleaks, lint, trivy). Pending: Disk image, Mac app Swift tests, windows-2025 core tests, reader on macOS, rust, semgrep. The CodeQL job does not run on a pull request, and the final head has not run on a main push. Reason to expect failure: none from the diff. The trial commits before the final one were the ones that proved tracing; the final commit only removed debug and trigger lines. Residual risk is that CodeQL tracing behaves differently without debug, which is unlikely. Confirm the first main push run of the CodeQL workflow after merge.
+
+## PR 17
+
+Reader recovery: signal handling and retry backoff, head 025cdd4. Verdict: pass, with three non-blocking findings. All 14 checks pass (including cargo-deny via rust, dependency-review, semgrep, trivy, gitleaks).
+
+### Dependency
+- signal-hook 0.4.6 and signal-hook-registry 1.4.9 are the long-standing crates by one maintainer, licensed MIT or Apache-2.0. errno 0.3.15 is MIT or Apache-2.0. All come from crates.io with checksums in the lock file.
+- Cargo.lock adds only errno, signal-hook, signal-hook-registry, windows-link and windows-sys. The two Windows crates are Microsoft crates pulled by errno for the lock file's all-platform resolution; they are not compiled on macOS.
+- The dependency is optional and enabled only by the rusb feature (dep:signal-hook). main.rs uses it only under cfg(feature = "rusb"). The sim and test builds do not carry it. No default features, so no mio, channel or iterator code.
+- Why not unsafe: signal handlers need libc sigaction, which is unsafe, and the workspace forbids unsafe. signal-hook confines that to a small, widely reviewed crate whose flag handler only does an atomic store. Acceptable.
+
+### Signal handling
+- SIGINT and SIGTERM set an atomic flag. The loop checks it every step (idle sleeps are at most 50 ms), between register reads, and after each exchange. No further transfer starts once it is set. An exchange in hand ends within its 1 s bound; open() runs the whole session start first, so a stop during it can take a few seconds. Then shutdown() releases interface 3 through close(). No command is sent. Exit code 0 on stop, 1 if stdout breaks (shutdown still runs), 2 if registration fails.
+- Finding 1 (low, non-blocking): a second signal only sets the same flag. There is no in-process hard exit. If libusb blocks past its timeout, the process cannot be stopped by SIGINT or SIGTERM again; only SIGKILL works. The app's own watchdog covers this (see finding 2). Recommended hardening: signal_hook::flag::register_conditional_shutdown on each signal before the flag registration, so a second signal exits at once.
+- Finding 2 (medium, non-blocking, correctness): the app does not use this path. The launcher's ChildProcess::kill (crates/accessvocaster-core/src/launcher.rs) calls Child::kill, which is SIGKILL, after the 3 s supervisor watchdog or on drop. So the app still ends the reader mid-transfer, which is the likely cause of the stuck device. The comment in scripts/hardware-test.sh and the guide text say the script stops the reader "as the app does"; that is not true. The retry backoff is what actually helps the app. Recommend the launcher send SIGTERM, wait up to about 1.5 s, then SIGKILL. Needs a safe way to send a signal without unsafe (for example the kill command with an absolute path, no shell, pid from child.id()) or std only; Sean to design.
+
+### Retry and backoff
+- Waits are 1, 2, 4, 8 then 10 s, taken from a fixed table with min() on the index, so bounded and never a tight loop. Idle sleeps are at most 50 ms and heartbeats stay on time. NotFound still searches every 1 s (no transfer, only enumeration). Busy keeps its own 1, 2, 5 s table.
+- Each retry calls Device::open, which releases any claim, claims interface 3 and runs the documented session start only. No transport, device or allow-list file is in the diff. The 1 s transfer bound and the 3 s watchdog are unchanged. The new test asserts one claim open at a time and opens equal closes plus one.
+- Resets: fault_attempts returns to 0 on any successful open. A device that opens then fails repeatedly gets a 1 s retry each time, as before.
+- Swift and core path: the reader prints the fault line once per run of the same code, as before this PR, then a heartbeat every second. The core treats a heartbeat as alive, so the 3 s watchdog does not fire. At start, Timeout maps to link Disconnected with unknown fields, so the user hears and sees "Vocaster not connected. Microphone state unknown." They are not left in silence. Finding 3 (low, non-blocking): there is no "not responding" wording; a stuck device reads as not connected, and after a mid-run drop the link stays Connected with unknown fields until a snapshot. Not a regression. A distinct message would be a product change for Tim to decide.
+
+### Test script step 10
+- stop_reader signals only "$reader_pid", guarded by a non-empty check, and the process is a child not yet waited, so the pid cannot be reused. TERM is always sent after the loop (the comment says "if needed"); on an exited but unwaited child that is harmless. The fault-count loop word-splits only output of grep for the pattern [a-z_]*, so no injection. The result file receives fault codes and counts only.
+
+### Fixture
+- stalled_transfer.expected: the second attempt now waits 2 s after the first failure (table 1 s, then 2 s), so the heartbeat at 3502 and the snapshot at 4534 follow from the new schedule. Legitimate and matches the new constant. Scenario tests pass in CI.
+
+### Personal data
+None in the diff, fixtures or guide text.
+
+## PR 17 re-check (head c19661f)
+
+Verdict: pass. Earlier findings 1 and 2 are closed. Nothing new is unsafe.
+
+- ChildProcess::kill: try_wait first; SIGTERM is sent only if the child is still unreaped. An unreaped child (even an exited zombie) holds its pid, so a stale or reused pid cannot be signalled. If try_wait reaps it, terminate is skipped, and Child::kill is then a no-op. The pid comes only from our own Child.
+- terminate: fixed path /bin/kill, no shell, env_clear, null stdio, pid is a formatted u32. No injection.
+- Poll and fallback: 20 ms poll for 1.5 s, then SIGKILL, then wait always runs. No zombie. Drop calls kill, so it is idempotent.
+- Main thread: worst case about 1.5 s block at quit when the reader ignores SIGTERM; typically milliseconds. Acceptable. Low: on a non-Unix target /bin/kill is absent, so the grace wait would be wasted; macOS is the shipped target.
+- Reader signals: register_conditional_shutdown (exit code 1) is registered before the flag setter. First signal: flag false, so only the flag is set. Second signal: flag true, exits at once. Order is correct. Setup failure exits 2 with a fixed message. Relaxed ordering is adequate for a flag. No unsafe code added.
+- tests/launcher_stop.rs: unix and feature gated, runs /bin/sh scripts only, signals only its own child. kill -0 sends no signal; a reused pid could at worst give a false test failure.
+- Script comment: text only, no behaviour change. New dependency signal-hook 0.4 (no default features) passed dependency-review and trivy.
+- CI: all checks pass except the "rust" job, still pending when checked. Merge should wait for it.
