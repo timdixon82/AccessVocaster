@@ -50,6 +50,9 @@ export LDFLAGS="-mmacosx-version-min=$MIN_MACOS"
   make install
 )
 
+# The licence text from the verified tarball; make-dmg.sh ships it with the image.
+cp "$work/src/libusb-$LIBUSB_VERSION/COPYING" "$out/COPYING"
+
 lib="$out/lib/libusb-1.0.0.dylib"
 if [ ! -f "$lib" ]; then echo "FAIL: expected $lib after the build." >&2; ls "$out/lib" >&2; exit 1; fi
 install_name_tool -id "@rpath/libusb-1.0.0.dylib" "$lib"
