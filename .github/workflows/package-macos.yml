@@ -43,8 +43,8 @@ jobs:
           persist-credentials: false
       - name: Install pinned toolchain from rust-toolchain.toml
         run: rustup toolchain install
-      - name: Install pkgconf, and Homebrew libusb as a decoy the build must ignore
-        run: brew install pkgconf libusb
+      - name: Install pkgconf and shellcheck, and Homebrew libusb as a decoy the build must ignore
+        run: brew install pkgconf libusb shellcheck
       - name: Shell script lint
         run: shellcheck -x packaging/macos/*.sh
       - name: Build the release bundle with the pinned libusb
