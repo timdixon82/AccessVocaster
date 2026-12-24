@@ -74,7 +74,11 @@ fn run_real() -> ExitCode {
     // handle and exits 0, instead of dying in the middle of a transfer.
     let stop = Arc::new(AtomicBool::new(false));
     for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
-        if signal_hook::flag::register(signal, Arc::clone(&stop)).is_err() {
+        // A second signal exits at once, even if libusb is blocked. The
+        // conditional handler must come first: it runs only once the flag is set.
+        if signal_hook::flag::register_conditional_shutdown(signal, 1, Arc::clone(&stop)).is_err()
+            || signal_hook::flag::register(signal, Arc::clone(&stop)).is_err()
+        {
             eprintln!("fault: signal_setup");
             return ExitCode::from(2);
         }

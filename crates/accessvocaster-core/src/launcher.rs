@@ -18,6 +18,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, sync_channel};
+use std::time::{Duration, Instant};
 
 /// Events held between the pipe threads and the supervisor.
 const CHANNEL_SLOTS: usize = 256;
@@ -200,10 +201,38 @@ impl ReaderProcess for ChildProcess {
     }
 
     fn kill(&mut self) {
-        // The reader also exits by itself when its output pipe breaks.
+        // Ask the reader to stop first, so it can release the USB interface
+        // between transfers. Only a reader that does not exit within the
+        // grace period is killed. The reader also exits by itself when its
+        // output pipe breaks.
+        if !matches!(self.child.try_wait(), Ok(Some(_))) {
+            terminate(&self.child);
+            let deadline = Instant::now() + STOP_GRACE;
+            while Instant::now() < deadline && matches!(self.child.try_wait(), Ok(None)) {
+                std::thread::sleep(STOP_POLL);
+            }
+        }
+        // No-op if it has already exited. Always waits, so no zombie is left.
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// How long a reader gets to exit after SIGTERM before it is killed.
+const STOP_GRACE: Duration = Duration::from_millis(1500);
+const STOP_POLL: Duration = Duration::from_millis(20);
+
+/// Send SIGTERM without unsafe code, using the system `kill` program (fixed
+/// absolute path, no shell, empty environment). The child has not been waited
+/// for, so its process id cannot have been reused.
+fn terminate(child: &Child) {
+    let _ = Command::new("/bin/kill")
+        .args(["-TERM", &child.id().to_string()])
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 impl Drop for ChildProcess {

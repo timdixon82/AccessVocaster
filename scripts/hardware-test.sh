@@ -80,8 +80,8 @@ start_reader() {
   fi
 }
 
-# Ask the reader to stop as the app does: SIGINT first, then SIGTERM if it is
-# still running after 1 second. The reader should release the USB interface
+# Ask the reader to stop: SIGINT first, then SIGTERM if it is still running
+# after 1 second. (The app sends SIGTERM, waits 1.5 seconds, then SIGKILL.) The reader should release the USB interface
 # and exit by itself on either.
 stop_reader() {
   if [ -n "${reader_pid:-}" ]; then
@@ -382,7 +382,7 @@ say "Stop the music and listen to the recording."
 record 10 "audio coexistence over $cycles cycles" "Was the music and the recording free of any dropout, click or gap?"
 
 begin 11 "Kill the reader"
-say "The script starts the reader, then stops it hard, then starts a new one, as the app will."
+say "The script starts the reader, then stops it hard, then starts a new one. The app itself stops the reader gently (SIGTERM, then SIGKILL after 1.5 seconds)."
 say "Expected: Reader restarted, once, within four seconds, and connected again."
 say "The words Reader restarted come from this script, not from the app."
 say "Press Return to run it."
