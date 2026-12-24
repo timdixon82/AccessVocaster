@@ -23,3 +23,7 @@ Q31 A: start step 4 now; Tim runs the hardware guide when he can, results feed a
 Q32 C: run step 4b (audio) and the CI native-app follow-up as two separate pull requests in parallel.
 Q33 A: start step 4c now.
 Q34 A: keep built-in system symbols for the menu bar icon.
+Q35 C and Q36 A: do 4d and Dependabot PRs as separate branches; sync from template first (merged as PR 12).
+Q37 A, Q38 B, Q39 A, Q40 A, Q41 A, Q41a A, Q41b a: merges of PRs 12, 13, 1, 14 approved by Tim.
+Q42 A: start Windows research and coexistence gate. Tim decision (2026-12-24): the Mac app is Apple silicon only. No Intel (x86_64) build, no universal build. Drop the x86_64 slice task; README and packaging should say Apple silicon only.
+Q43 B: no physical Windows PC now; Tim may borrow one later. Windows waits for the gate test on real hardware (windows-research.md). Product treated as Mac only until then. Jed to read the Focusrite EULA for reverse-engineering terms before any Windows work.

@@ -41,3 +41,23 @@ Safe to merge: not yet. Needs a rebase after PR 12 and green CI.
 
 Dev-only transitive dependency in ci-tools/accessibility-tools lock file. Requires follow-redirects ^1.16.2 (raised) and drops proxy-from-env, which reduces the dependency surface. Integrity hash present, resolved from registry.npmjs.org. No install scripts added. CI: only the rust job failed, in vocaster-reader launcher test a_reader_whose_output_pipe_is_closed_exits_by_itself (exit 0 versus expected 1). That test is unrelated to a ci-tools lock file and looks like a timing flake or a pre-existing issue on Linux. No recent main runs of ci.yml were found to compare. Recommend re-running the job; if it fails again, Sean investigates the test separately.
 Safe to merge: yes in security terms; wait for a green re-run of the rust job.
+
+## PR 14
+
+Dependabot github-actions group, 5 pins across 4 actions. PASS, safe to merge.
+
+Hash check (tag resolved upstream, annotated tags dereferenced):
+- shivammathur/setup-php 2.41.0 (tag has no v prefix): c91f2a26... matches.
+- github/codeql-action v4.39.7: annotated tag dereferenced to 536ab0cf..., matches init and analyze.
+- actions/upload-pages-artifact v5.0.1: 184611a9... matches.
+- googleapis/release-please-action v5.0.3: 551209b7... matches.
+
+Release notes:
+- codeql-action 4.39.7 fixes GHSA-r4rr-x8p7-qv2x (token exposure from init) and bumps the CodeQL bundle to 2.27.7. Security-positive. No tools input is set here.
+- setup-php 2.41.0 changes the update default to true and moves Ubuntu to the Sury repository. The step only runs if composer.json exists, and none does, so no effect today. Low risk.
+- upload-pages-artifact 5.0.1 and release-please 5.0.3 are test, dependency and dist rebuild changes only.
+
+Diff scope: one line per pin in ci.yml, codeql.yml, deploy.yml, release.yml. Permissions, triggers, secrets and run steps are unchanged. No new event text in run steps.
+The diff does not touch actions/checkout, upload-artifact or the packaging workflow.
+CodeQL: the native-app to rust mapping is intact on the PR branch codeql.yml (checked via the contents API). The local working copy is stale and lacks it, so main must be updated after merge.
+CI: all 13 checks pass, including semgrep, trivy, gitleaks, dependency-review and rust.

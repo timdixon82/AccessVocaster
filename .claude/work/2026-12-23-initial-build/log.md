@@ -113,3 +113,10 @@ PR 11 (step 4c) merged (squash) with Tim approval. Debt: Swift silenced flag int
 - [2026-12-24 08:04:31] subagent completed
 - [2026-12-24 08:09:25] subagent completed
 - 2026-12-24: PR 12 (template sync 1.16.7, CodeQL rust mapping restored, backport candidate recorded) and PR 13 (step 4d, unsigned arm64 dmg artifact; Jed, Jacob, Carol passed, 14 checks green) merged on Tim's approval. Open: Dependabot PRs 1, 10, 14 (14 replaces 2; needs Jed review); Sean tasks: bundle id drift, Swift CodeQL, x86_64 slice, 30 s drop count, sim scenario via app; clean-machine test needs Tim; architecture.md libusb file name fixed.
+- [2026-12-24 08:25:12] subagent completed
+- [2026-12-24 08:26:33] subagent completed
+- [2026-12-24 08:29:37] subagent completed
+- [2026-12-24 09:07:53] subagent completed
+- [2026-12-24 11:28:33] subagent completed
+- [2026-12-24 11:35:57] subagent completed
+- [2026-12-24 11:39:04] subagent completed
