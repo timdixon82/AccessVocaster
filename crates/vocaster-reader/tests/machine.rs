@@ -342,3 +342,68 @@ fn encoded_lines_match_the_shared_fixtures() {
     };
     assert_eq!(line.encode(), read("valid_snapshot_tested.json"));
 }
+
+#[test]
+fn a_stuck_session_start_is_retried_with_backoff_then_recovers() {
+    // The device answers nothing until 20 s, as one left half-started does.
+    let (mut r, h) = rig("0 stall=1\n0 plug\n20000 stall=0\n");
+    let lines = run(&mut r, &h, 40_000);
+    let f = faults(&lines);
+    assert_eq!(f.len(), 1, "one timeout line, not one per retry: {f:?}");
+    assert_eq!(f[0].1, Fault::Timeout);
+    // 1 s, 2 s, 4 s, 8 s, then 10 s apart: far fewer than one a second.
+    assert!(
+        (6..=9).contains(&h.opens()),
+        "attempts while stuck: {}",
+        h.opens()
+    );
+    let s = snapshots(&lines);
+    assert!(!s.is_empty(), "a snapshot once the device answers");
+    assert!(
+        s[0].0 >= 20_000 && s[0].0 <= 20_000 + 10_000 + 600,
+        "first snapshot at {}",
+        s[0].0
+    );
+    assert_eq!(r.state(), State::Running);
+    assert_eq!(h.max_open(), 1, "every retry released the claim first");
+    assert_eq!(h.opens(), h.closes() + 1);
+    // A heartbeat or other line at least every 2 s throughout.
+    let mut last = 0;
+    for l in &lines {
+        let t = match l {
+            Line::Fault { t, .. } | Line::Heartbeat { t } | Line::Snapshot { t, .. } => *t,
+        };
+        assert!(t - last <= 2_000, "silent from {last} to {t}");
+        last = t;
+    }
+}
+
+#[test]
+fn the_first_failed_session_starts_wait_one_two_then_four_seconds() {
+    // Recovery after the third failure is seen at the fourth attempt.
+    let (mut r, h) = rig("0 stall=1\n0 plug\n2000 stall=0\n");
+    let lines = run(&mut r, &h, 12_000);
+    assert_eq!(faults(&lines).len(), 1);
+    let s = snapshots(&lines);
+    // Attempts start near 0, 1.3, 3.5 s: the third succeeds.
+    assert!(s[0].0 >= 3_000 && s[0].0 < 4_500, "{}", s[0].0);
+}
+
+#[test]
+fn a_stop_request_ends_the_run_and_releases_the_claim() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let (mut r, h) = rig("0 plug\n");
+    let flag = Arc::new(AtomicBool::new(false));
+    r.set_stop_flag(flag.clone());
+    let _ = run(&mut r, &h, 500);
+    assert!(h.is_open());
+    flag.store(true, Ordering::Relaxed);
+    let before = h.now_ms();
+    r.step(&mut |_| panic!("no line after a stop request"));
+    assert_eq!(h.now_ms(), before, "no further transfer after the request");
+    assert!(r.stopped());
+    r.shutdown();
+    assert!(!h.is_open());
+    assert_eq!(h.opens(), h.closes());
+}

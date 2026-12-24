@@ -407,7 +407,7 @@ pub unsafe extern "C" fn av_free(core: *mut AvCore) -> i32 {
     // in av_new and is freed only now (removed above, so a second call is
     // refused).
     let boxed = unsafe { Box::from_raw(core) };
-    // Dropping the supervisor kills the reader and waits for it.
+    // Dropping the supervisor stops the reader (SIGTERM, then SIGKILL after 1.5 s) and waits for it.
     let _ = catch_unwind(AssertUnwindSafe(|| drop(boxed)));
     AV_OK
 }

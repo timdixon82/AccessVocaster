@@ -4,6 +4,8 @@
 
 use crate::clock::Clock;
 use crate::line::{Fault, Line};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use vocaster_protocol::{FirmwareId, RegisterId, RegisterReads, Snapshot};
 use vocaster_transport::{Device, Transport, TransportError};
@@ -17,6 +19,10 @@ pub const SEARCH_MS: u64 = 1_000;
 /// Wait between attempts while another program holds the interface: 1 s,
 /// 2 s, 5 s, then every 5 s.
 pub const BUSY_BACKOFF_MS: [u64; 3] = [1_000, 2_000, 5_000];
+/// Wait between attempts after a failed open or a dropped connection: 1 s,
+/// 2 s, 4 s, 8 s, then every 10 s. A device left half-started by an earlier
+/// reader gets time to settle, and the reader never stops trying.
+pub const FAULT_BACKOFF_MS: [u64; 5] = [1_000, 2_000, 4_000, 8_000, 10_000];
 /// Failed replies in a row after which one register is no longer read.
 pub const MAX_BAD_REPLIES: u32 = 3;
 /// Longest single sleep when idle, so heartbeats stay on time.
@@ -73,6 +79,8 @@ pub struct Reader<T: Transport, C: Clock> {
     state: State,
     next_try_ms: u64,
     busy_attempts: usize,
+    fault_attempts: usize,
+    stop: Arc<AtomicBool>,
     firmware: Option<FirmwareId>,
     reads: [Option<Vec<u8>>; 3],
     bad_in_a_row: [u32; 3],
@@ -99,6 +107,8 @@ impl<T: Transport, C: Clock> Reader<T, C> {
             state: State::Searching,
             next_try_ms: 0,
             busy_attempts: 0,
+            fault_attempts: 0,
+            stop: Arc::new(AtomicBool::new(false)),
             firmware: None,
             reads: [None, None, None],
             bad_in_a_row: [0; 3],
@@ -108,6 +118,24 @@ impl<T: Transport, C: Clock> Reader<T, C> {
             last_line_ms: 0,
             last_fault: None,
         }
+    }
+
+    /// Share a flag that asks the reader to stop. A signal handler sets it;
+    /// the reader finishes the exchange in progress (at most 1 s), then
+    /// [`Reader::stopped`] is true and [`Reader::shutdown`] releases the claim.
+    pub fn set_stop_flag(&mut self, flag: Arc<AtomicBool>) {
+        self.stop = flag;
+    }
+
+    /// True once a stop has been asked for.
+    pub fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed)
+    }
+
+    /// Release the claim and drop the device handle. No command is sent: the
+    /// facts page documents no session end.
+    pub fn shutdown(&mut self) {
+        self.device.close();
     }
 
     /// Current state.
@@ -127,6 +155,9 @@ impl<T: Transport, C: Clock> Reader<T, C> {
 
     /// Do one unit of work and emit any lines it produced.
     pub fn step(&mut self, out: &mut dyn FnMut(Line)) {
+        if self.stopped() {
+            return;
+        }
         let now = self.clock.now_ms();
         match self.state {
             State::Running => self.run_once(now, out),
@@ -181,6 +212,7 @@ impl<T: Transport, C: Clock> Reader<T, C> {
                 self.disabled = [false; 3];
                 self.last_snapshot = None;
                 self.busy_attempts = 0;
+                self.fault_attempts = 0;
                 self.last_fault = None;
                 self.last_poll_ms = now.saturating_sub(POLL_MS);
                 self.state = State::Running;
@@ -193,13 +225,7 @@ impl<T: Transport, C: Clock> Reader<T, C> {
                 self.emit_fault(Fault::Busy, out);
             }
             Err(e) => {
-                self.state = if e == TransportError::NotFound {
-                    State::Searching
-                } else {
-                    State::Fault
-                };
-                self.next_try_ms = self.clock.now_ms() + SEARCH_MS;
-                self.emit_fault(fault_for(e), out);
+                self.drop_and_wait(e, out);
             }
         }
     }
@@ -207,8 +233,23 @@ impl<T: Transport, C: Clock> Reader<T, C> {
     /// Any transfer error: release the claim and go back to searching.
     fn fail(&mut self, e: TransportError, out: &mut dyn FnMut(Line)) {
         self.device.close();
-        self.state = State::Fault;
-        self.next_try_ms = self.clock.now_ms() + SEARCH_MS;
+        self.drop_and_wait(e, out);
+    }
+
+    /// Schedule the next attempt. A missing device is looked for every
+    /// second; any other failure backs off, so a stuck device is retried
+    /// with a fresh claim and a fresh session start, for as long as it takes.
+    fn drop_and_wait(&mut self, e: TransportError, out: &mut dyn FnMut(Line)) {
+        let wait = if e == TransportError::NotFound {
+            self.state = State::Searching;
+            SEARCH_MS
+        } else {
+            self.state = State::Fault;
+            let w = FAULT_BACKOFF_MS[self.fault_attempts.min(FAULT_BACKOFF_MS.len() - 1)];
+            self.fault_attempts += 1;
+            w
+        };
+        self.next_try_ms = self.clock.now_ms() + wait;
         self.emit_fault(fault_for(e), out);
     }
 
@@ -217,6 +258,9 @@ impl<T: Transport, C: Clock> Reader<T, C> {
         if now >= due {
             self.last_poll_ms = now;
             for r in RegisterId::ALL {
+                if self.stopped() {
+                    return;
+                }
                 if !self.read_group(r, out) {
                     return;
                 }

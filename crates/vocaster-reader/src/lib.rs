@@ -16,6 +16,6 @@ pub use clock::SimClock;
 pub use clock::{Clock, SystemClock};
 pub use line::{Fault, Line};
 pub use machine::{
-    BUSY_BACKOFF_MS, HEARTBEAT_MS, MAX_BAD_REPLIES, NOTIFICATION_MAP, POLL_MS, Reader, SEARCH_MS,
-    State,
+    BUSY_BACKOFF_MS, FAULT_BACKOFF_MS, HEARTBEAT_MS, MAX_BAD_REPLIES, NOTIFICATION_MAP, POLL_MS,
+    Reader, SEARCH_MS, State,
 };

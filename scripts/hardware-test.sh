@@ -80,9 +80,18 @@ start_reader() {
   fi
 }
 
+# Ask the reader to stop: SIGINT first, then SIGTERM if it is still running
+# after 1 second. (The app sends SIGTERM, waits 1.5 seconds, then SIGKILL.) The reader should release the USB interface
+# and exit by itself on either.
 stop_reader() {
   if [ -n "${reader_pid:-}" ]; then
-    kill "$reader_pid" 2>/dev/null
+    kill -INT "$reader_pid" 2>/dev/null
+    s=0
+    while [ "$s" -lt 10 ] && kill -0 "$reader_pid" 2>/dev/null; do
+      sleep 0.1
+      s=$((s + 1))
+    done
+    kill -TERM "$reader_pid" 2>/dev/null
     wait "$reader_pid" 2>/dev/null
     reader_pid=""
   fi
@@ -328,15 +337,19 @@ record 9 "Hub busy and recovery"
 begin 10 "Audio while the reader opens and closes 100 times"
 say "Start playing music through the Vocaster and recording from it."
 say "Expected: no dropout, click or gap heard in the music or in the recording."
-say "Press Return to run 100 open and close cycles. Each one starts the reader, waits for connected, then stops it."
+say "Press Return to run 100 open and close cycles. Each one starts the reader, waits for connected, then stops it with SIGINT, and SIGTERM after 1 second if needed. There is a 2 second pause before each start."
 wait_return
 stop_reader
 cycles=100
 if [ "$dry" -eq 1 ]; then cycles=3; fi
 ok=0
 n=0
+fault_counts=""
 while [ "$n" -lt "$cycles" ]; do
   n=$((n + 1))
+  # Fixed pause after the previous stop, so the device is not hit while it is
+  # still settling.
+  if [ "$dry" -eq 0 ]; then sleep 2; fi
   start_reader
   w=0
   while [ "$w" -lt 50 ]; do
@@ -345,16 +358,31 @@ while [ "$n" -lt "$cycles" ]; do
     w=$((w + 1))
     if [ "$dry" -eq 1 ]; then break; fi
   done
+  if ! grep -q '"kind":"snapshot"' "$out"; then
+    # No snapshot: keep the last fault code from the reader's output, or none.
+    code=$(grep -o '"kind":"fault","code":"[a-z_]*"' "$out" | tail -n 1 | sed 's/.*"code":"//; s/"$//')
+    fault_counts="$fault_counts ${code:-none}"
+  fi
   stop_reader
   if [ $((n % 10)) -eq 0 ]; then say "  $n cycles done, $ok connected."; fi
 done
 say "  Finished: $ok of $cycles cycles reached connected."
+say "  Each cycle waited 2 seconds after the previous stop before starting."
+if [ -n "$fault_counts" ]; then
+  say "  Cycles with no snapshot, by last fault code:"
+  for c in $(printf '%s\n' "$fault_counts" | tr ' ' '\n' | sed '/^$/d' | sort | uniq -c | awk '{print $2 "=" $1}'); do
+    say "    $c"
+    printf 'cycle fault %s\n' "$c" >> "$result_file"
+  done
+else
+  say "  Every cycle reached a snapshot."
+fi
 printf 'cycles connected: %s of %s\n' "$ok" "$cycles" >> "$result_file"
 say "Stop the music and listen to the recording."
 record 10 "audio coexistence over $cycles cycles" "Was the music and the recording free of any dropout, click or gap?"
 
 begin 11 "Kill the reader"
-say "The script starts the reader, then stops it hard, then starts a new one, as the app will."
+say "The script starts the reader, then stops it hard, then starts a new one. The app itself stops the reader gently (SIGTERM, then SIGKILL after 1.5 seconds)."
 say "Expected: Reader restarted, once, within four seconds, and connected again."
 say "The words Reader restarted come from this script, not from the app."
 say "Press Return to run it."
