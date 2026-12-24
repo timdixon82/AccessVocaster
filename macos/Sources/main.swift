@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
     private var player: AnnouncementPlayer?
     /// Only with the argument --latency-probe (see LatencyProbe.swift).
     private let probe: LatencyProbe? = CommandLine.arguments.contains("--latency-probe") ? LatencyProbe() : nil
+    private let printStatus = CommandLine.arguments.contains("--print-status")
     private var outputs: OutputManager?
     private var audioProblem: String?
     private var preparingVoices = false
@@ -137,6 +138,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         // After an internal error all sound stops.
         if new.kind == .failed { player?.flush(); engine.stop() }
         let label = StatusText.label(new)
+        // For the packaging smoke test only: the status text on standard output. It holds no personal data.
+        if printStatus { print(label); fflush(stdout) }
         let symbol: String
         switch new.kind {
         case .running: symbol = new.mute.contains(.muted) ? "mic.slash.fill" : "mic.fill"

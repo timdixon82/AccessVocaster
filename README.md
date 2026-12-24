@@ -29,8 +29,8 @@ On untested firmware the app reads only the fields confirmed on hardware: Host m
 - Bluetooth power is not proof that a phone is connected.
 - No test has yet been run with VoiceOver or JAWS speech together with this app.
 - If you play announcements through the Vocaster itself, they can reach a call or recording. Choose a separate output, such as headphones on your computer.
-- The current Mac build needs libusb and the Xcode command-line tools to build. It runs on the Rust core and the Rust reader, with no Python. A relocatable build with a pinned libusb is planned.
-- Pending: a packaged install. Today the app must be built from source. A ready-made macOS package, so that you do not need to build it, is planned (step 6 of the build plan). This text will be reworded when that lands.
+- Building the Mac app from source needs libusb and the Xcode command-line tools. It runs on the Rust core and the Rust reader, with no Python. The disk image carries its own pinned libusb, so the image needs neither.
+- A ready-made disk image for Apple Silicon Macs is built by the project's continuous integration (see Install and first open). It has not yet been tested on a clean machine.
 - The app is ad-hoc signed only. It is not notarised.
 
 ## Privacy
@@ -38,6 +38,24 @@ On untested firmware the app reads only the fields confirmed on hardware: Host m
 No data leaves your computer. The app has no network code. It stores your settings on your Mac only. It does not record or send audio. Do not paste logs that contain device names or serial numbers into a public issue.
 
 The identifier of the output you choose is stored on your Mac only, in the app's settings file. For a Bluetooth output that identifier contains the device's address. It is never logged or sent anywhere.
+
+## Install and first open
+
+The disk image is built by the Package macOS workflow and is a workflow artifact for now, not a release. It is for Apple Silicon Macs only (arm64); the file name says so. Minimum macOS version: 13.0. It has not yet been tested on a clean machine.
+
+The app is ad-hoc signed, not signed with a developer identity and not notarised. macOS therefore asks before the first open. The risk is that you are trusting this download without Apple's check, so verify it first.
+
+1. Check the download. Put the `.dmg` file and its `.sha256` file in the same folder. In Terminal, go to that folder and run `shasum -a 256 -c` followed by the name of the `.sha256` file. It must print the dmg file name followed by OK. If it prints anything else, do not open the app.
+2. Open the disk image and drag AccessVocaster into Applications.
+3. First open. The steps depend on your macOS version.
+   - macOS 13 and 14: in Finder, select AccessVocaster in Applications, open its context menu (Control with Return, the right-click key, or the VoiceOver menu command: VO, Shift, M), choose Open, then choose Open in the dialog. You only need to do this once.
+   - macOS 15 and later: Apple removed the Control-click override, so the context menu route no longer works for this app. The only route is System Settings. Try to open the app once so macOS records it. Then open System Settings, Privacy and Security, move to the Security section, find the message about AccessVocaster and choose Open Anyway. Confirm with your password. This wording for macOS 15 is unverified on a real Mac.
+4. On macOS 13 and 14, if the context menu route is refused, use the System Settings route from step 3 as well.
+5. Do not turn off Gatekeeper and do not strip quarantine flags with Terminal. Neither is needed.
+
+To uninstall, follow Remove the app and its data below: turn off Launch at login, quit the app, delete the app, the settings folder and the speech folder.
+
+Build details for reviewers: the package holds `Contents/Helpers/accessvocaster-reader` and `Contents/Frameworks/libusb-1.0.0.dylib`, a libusb built from a pinned source release (see `packaging/macos/libusb.lock`). The hardened runtime is off until the signing decision (Q29). The bundle identifier is a placeholder until it is set.
 
 ## Remove the app and its data
 

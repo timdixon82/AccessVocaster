@@ -1,0 +1,14 @@
+# The pinned libusb source. Read by build-libusb.sh and by the check scripts.
+# Shell syntax, one KEY=value per line, no spaces around the equals sign.
+#
+# The SHA-256 below was computed with `shasum -a 256` on the tarball downloaded
+# from the URL below. Second source for the reviewer: the GitHub release page
+# of the libusb project lists the same digest for this asset, and the project
+# publishes a detached signature (LIBUSB_SIGNATURE_URL) and its signing keys
+# (LIBUSB_SIGNING_KEYS_URL). Check the value against one of those before merge.
+LIBUSB_VERSION=1.0.30
+LIBUSB_URL=https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2
+LIBUSB_SHA256=fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf
+LIBUSB_SIGNATURE_URL=https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2.asc
+LIBUSB_SIGNING_KEYS_URL=https://github.com/libusb/libusb/releases/download/v1.0.30/SIGNING_KEYS.txt
+LIBUSB_RELEASE_PAGE=https://github.com/libusb/libusb/releases/tag/v1.0.30
