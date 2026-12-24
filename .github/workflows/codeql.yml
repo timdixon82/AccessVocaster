@@ -107,6 +107,7 @@ jobs:
         with:
           languages: swift
           build-mode: manual
+          debug: true  # TEMP-TRIAL
       - name: Build the Mac app
         if: steps.archetype.outputs.swift == 'true'
         # macOS strips the CodeQL tracer (DYLD_INSERT_LIBRARIES) from SIP-protected
