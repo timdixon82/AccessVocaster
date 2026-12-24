@@ -8,7 +8,7 @@ This guide is for Tim. It uses the keyboard only and is written for VoiceOver. I
 2. Turn the Mac volume down to about one third before any sound. The app has no volume control yet and plays at a fixed level.
 3. Open Terminal. Go to the repository folder.
 4. Build the app: type `sh macos/build.sh` and press Return. It ends by printing `build/AccessVocaster.app`. It needs libusb from Homebrew, as in the step 3 guide.
-5. For a fresh start, remove the app's own saved items. Type `rm -r ~/Library/Caches/org.accessvocaster.app` and press Return. Then type `defaults delete org.accessvocaster.app` and press Return. Either may say the item does not exist. That is fine. These touch only AccessVocaster's own data.
+5. For a fresh start, first quit the app if it is running (choose Quit in its menu and wait until it has gone), because opening a running menu bar app only brings it forward. Remove the app's settings: type `rm -r ~/Library/Application\ Support/AccessVocaster` and press Return. The easier way, with the app running, is the menu item Reset all settings to defaults (Return alone chooses Cancel). It does not clear saved speech. Then remove the app's other saved items. Type `rm -r ~/Library/Caches/org.accessvocaster.app` and press Return. Then type `defaults delete org.accessvocaster.app` and press Return. Either may say the item does not exist. That is fine. These touch only AccessVocaster's own data.
 6. Have your chosen output ready: wired headphones or speakers, and the Mac's built-in speakers.
 7. Plug in the Vocaster Two.
 

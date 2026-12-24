@@ -116,6 +116,7 @@ enum StatusText {
     static let vocasterSheetUse = "Use Vocaster output"
     static let vocasterWarning = "warning: speech may be heard on calls or recordings"
     static let cancelTitle = "Cancel"
+    static let welcomeProblem = "The welcome window could not open. Choose Welcome in this menu."
 
     /// The text of one output in the Output menu.
     static func outputItemTitle(_ d: OutputDevice) -> String {
