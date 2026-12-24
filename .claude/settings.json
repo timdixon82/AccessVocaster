@@ -208,6 +208,10 @@
       "Bash(gh repo delete*)",
       "mcp__github__delete_repository",
       "mcp__github__delete_branch",
+      "mcp__plugin_github_github__delete_repository",
+      "mcp__plugin_github_github__delete_branch",
+      "mcp__claude_ai_GitHub__delete_repository",
+      "mcp__claude_ai_GitHub__delete_branch",
       "Read(./Inputs/archive/**)",
       "Read(./outputs/archive/**)",
       "Read(./.understand-anything/**)",
@@ -218,7 +222,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|mcp__github.*",
+        "matcher": "Bash|mcp__github.*|mcp__.*([Mm][Ee][Rr][Gg][Ee]|update_pull_request_branch).*|mcp__.*[Gg][Ii][Tt][Hh][Uu][Bb].*__.*",
         "hooks": [
           {
             "type": "command",
