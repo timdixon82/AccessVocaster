@@ -38,8 +38,6 @@
 
 name: CodeQL
 on:
-  pull_request:  # TEMP-TRIAL
-    branches: [main]  # TEMP-TRIAL
   push:
     branches: [main]
   schedule:
@@ -107,13 +105,13 @@ jobs:
         with:
           languages: swift
           build-mode: manual
-          debug: true  # TEMP-TRIAL
       - name: Build the Mac app
         if: steps.archetype.outputs.swift == 'true'
         # macOS strips the CodeQL tracer (DYLD_INSERT_LIBRARIES) from SIP-protected
         # programs: /bin/sh and the /usr/bin/swiftc shim. So run the script with a
         # copy of bash (a copy is not protected) and name the real swiftc inside
-        # Xcode with its SDK (the shim normally supplies the SDK). Same commands as the product build.
+        # Xcode with its SDK (the shim normally supplies the SDK). The bridging header
+        # is not precompiled, because CodeQL's Swift reader cannot load a PCH.
         run: |
           cp /bin/bash "$RUNNER_TEMP/bash-copy"
           SDKROOT="$(xcrun --show-sdk-path)" SWIFTFLAGS=-disable-bridging-pch SWIFTC="$(xcrun --find swiftc)" "$RUNNER_TEMP/bash-copy" macos/build.sh
@@ -122,4 +120,3 @@ jobs:
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
         with:
           category: /language:swift
-          upload: never  # TEMP-TRIAL
