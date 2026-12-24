@@ -112,10 +112,10 @@ jobs:
         # macOS strips the CodeQL tracer (DYLD_INSERT_LIBRARIES) from SIP-protected
         # programs: /bin/sh and the /usr/bin/swiftc shim. So run the script with a
         # copy of bash (a copy is not protected) and name the real swiftc inside
-        # Xcode. Same commands as the product build.
+        # Xcode with its SDK (the shim normally supplies the SDK). Same commands as the product build.
         run: |
           cp /bin/bash "$RUNNER_TEMP/bash-copy"
-          SWIFTC="$(xcrun --find swiftc)" "$RUNNER_TEMP/bash-copy" macos/build.sh
+          SDKROOT="$(xcrun --show-sdk-path)" SWIFTC="$(xcrun --find swiftc)" "$RUNNER_TEMP/bash-copy" macos/build.sh
       - name: Analyse
         if: steps.archetype.outputs.swift == 'true'
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
