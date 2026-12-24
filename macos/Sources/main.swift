@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
     private let printStatus = CommandLine.arguments.contains("--print-status")
     private var outputs: OutputManager?
     private var audioProblem: String?
+    private var welcomeProblem = false
     private var preparingVoices = false
     private var hub: SettingsHub?
     private var hotkeys: HotkeyCenter?
@@ -98,6 +99,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         if firstRun.launch(hub: hub) { showWelcome() }
     }
 
+    /// Asks first. Cancel is the default button and Escape; the other button says what it does.
+    private func confirmReset() -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = ResetSettings.alertTitle
+        alert.informativeText = ResetSettings.alertText
+        alert.addButton(withTitle: StatusText.cancelTitle)
+        let reset = alert.addButton(withTitle: ResetSettings.confirmTitle)
+        reset.hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    private func resetAllSettings() {
+        guard let hub, confirmReset() else { return }
+        player?.flush()
+        let outcome = ResetSettings.perform(hub: hub, loginItem: loginItem)
+        guard outcome.settingsReset else {
+            let alert = NSAlert()
+            alert.messageText = ResetSettings.failedTitle
+            alert.informativeText = ResetSettings.failedText
+            alert.addButton(withTitle: WindowText.close)
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+            return
+        }
+        // The hub told the observers: voice, volumes and hotkeys already follow the defaults.
+        audioProblem = nil
+        outputs?.choose(nil)
+        settingsWindow?.refresh()
+        rebuildMenu()
+        if let reason = outcome.loginItemError {
+            let alert = NSAlert()
+            alert.messageText = LoginItemText.failure(reason)
+            alert.addButton(withTitle: WindowText.close)
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+        firstRun = FirstRun()
+        if firstRun.launch(hub: hub) { showWelcome() }
+    }
+
     /// Voice, rate, volumes and hotkeys follow the settings at once.
     private func settingsChanged(_ s: AppSettings) {
         speech?.configure(voice: s.voice, ratePercent: s.ratePercent)
@@ -159,7 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
     func menuNeedsUpdate(_ menu: NSMenu) { rebuildMenu() }
 
     private var menuInputs: MenuInputs {
-        MenuInputs(status: status, problems: problems, audioProblem: audioProblem, preparingVoices: preparingVoices,
+        MenuInputs(status: status, problems: problems, audioProblem: audioProblem, welcomeProblem: welcomeProblem, preparingVoices: preparingVoices,
                    started: started, outputRunning: outputs?.phase == .running, settings: hub?.settings ?? AppSettings(),
                    outputs: CoreAudioDirectory.outputDevices(), chosenUID: outputs?.chosenUID, silenced: silenced,
                    hotkeyProblems: hotkeys.map { Array($0.failed).sorted { $0.rawValue < $1.rawValue } } ?? [])
@@ -229,6 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
         case .testAnnouncement: bridge?.requestTestAnnouncement()
         case .rebuildPhrases: rebuildPhrases()
         case .openSettings: openSettings(atOutput: false)
+        case .resetSettings: resetAllSettings()
         case .openHelp: show(InfoWindowController.help())
         case .openWelcome: showWelcome()
         case .openAbout: show(InfoWindowController.about(version: version))
@@ -293,6 +337,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Announ
 
     private func showWelcome() {
         show(InfoWindowController.welcome { [weak self] in self?.openSettings(atOutput: true) })
+        // If no window could open, the menu says so in text, so the first run is never silent.
+        welcomeProblem = infoWindows.last?.window?.isVisible != true
+        rebuildMenu()
     }
 
     @objc private func openSettingsFromMenu() { openSettings(atOutput: false) }

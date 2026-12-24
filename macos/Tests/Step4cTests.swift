@@ -272,7 +272,7 @@ func runStep4cTests() {
         i.status = status(.running, mute: [.muted, .live], selection: 0)
         let e = MenuSpec.entries(i)
         same(titles(e), ["Host muted. Guest live. Selected: Host.", "Speak status", "-", "Announcements", "Reminder while muted: off", "Output",
-                         "Test announcement", "Clear and rebuild spoken phrases", "-", "Settings", "Help", "Welcome", "About AccessVocaster", "Quit AccessVocaster"], "menu order and words")
+                         "Test announcement", "Clear and rebuild spoken phrases", "-", "Settings", "Reset all settings to defaults", "Help", "Welcome", "About AccessVocaster", "Quit AccessVocaster"], "menu order and words")
         if case .submenu(_, let announce) = e[3] {
             same(titles(announce), ["Tones on", "Speech on", "Silence announcements for now", "Mute and unmute", "Gain", "Microphone selection", "Enhance",
                                     "Phantom power", "Auto Gain (experimental)", "Connection", "Bluetooth", "Reminder events"], "Announcements submenu")
@@ -299,6 +299,9 @@ func runStep4cTests() {
         var failed = i
         failed.hotkeyProblems = [.speakStatus]
         check(titles(MenuSpec.entries(failed)).contains("Speak status: Hotkey unavailable: used by another app"), "a refused hotkey is a line of text in the menu")
+        check(!titles(MenuSpec.entries(i)).contains(StatusText.welcomeProblem), "no welcome problem line when the welcome opened")
+        var noWelcome = i; noWelcome.welcomeProblem = true
+        check(titles(MenuSpec.entries(noWelcome)).contains("The welcome window could not open. Choose Welcome in this menu."), "a welcome window that could not open is a line of text in the menu")
         var notStarted = i; notStarted.started = false
         if case .action(_, let t, let enabled, _, _) = MenuSpec.entries(notStarted)[1] { check(t.contains("unavailable") && !enabled, "Speak status says why it cannot speak") }
         same(AnnounceKind.allCases.count, 9, "nine announcement switches")
@@ -503,6 +506,62 @@ func runStep4cTests() {
         var again = FirstRun()
         check(!again.launch(hub: hub), "a second launch opens no welcome")
         check(!again.outputChosen(running: true), "and plays no first-run test")
+        b.shutdown()
+    }
+
+    do {
+        // Fresh start: no settings folder at all, and empty preferences, shows the first run.
+        let folder = tmp.appendingPathComponent("fresh-start", isDirectory: true)
+        check(!FileManager.default.fileExists(atPath: folder.path), "the temporary settings folder is missing")
+        let (hub, b, st) = realHub("fresh-start")
+        let suite = UserDefaults(suiteName: "av-tests-\(UUID().uuidString)")!
+        check(LegacyOutputKey.launchUID(storedSettings: st.load(), defaults: suite) == nil, "empty preferences give no old output")
+        LegacyOutputKey.migrate(defaults: suite, hub: hub)
+        check(!hub.settings.welcomeSeen, "neither the missing file nor the migration marks the welcome as seen")
+        var run = FirstRun()
+        check(run.launch(hub: hub), "a missing settings file shows the first run")
+        b.shutdown()
+        // A file that says the welcome was seen does not show it again, after a restart.
+        let (hub2, b2, st2) = realHub("fresh-start")
+        check(hub2.settings.welcomeSeen && st2.fileExists, "the seen flag was stored")
+        var again = FirstRun()
+        check(!again.launch(hub: hub2), "a stored seen flag shows no first run")
+        b2.shutdown()
+    }
+
+    do {
+        // Reset all settings: everything back to defaults, first run again, login item off.
+        let (hub, b, st) = realHub("reset")
+        var run = FirstRun()
+        _ = run.launch(hub: hub)
+        let combo = HotkeyCombo(code: 1, mods: HotkeyCombo.command).encoded
+        check(hub.set(["speech": false, "tone_volume": 40, "rate_percent": 150, "output_uid": "some-uid", "voice": "v",
+                       "announce_gain": false, "reminder_host": true, "hotkey_speak_status": Int(combo)]) == 0, "settings changed")
+        let login = FakeLogin()
+        login.status = .on
+        let out = ResetSettings.perform(hub: hub, loginItem: login)
+        same(out, ResetSettings.Outcome(settingsReset: true, loginItemError: nil), "the reset succeeds")
+        same(hub.settings, AppSettings(), "every setting is at its default, the seen flag included")
+        same(login.calls, [false], "launch at login is turned off")
+        check(st.load()?.contains("\"welcome_seen\":false") == true && st.load()?.contains("\"output_uid\":\"\"") == true, "the file holds the defaults")
+        let attributes = try? FileManager.default.attributesOfItem(atPath: st.file.path)
+        same((attributes?[.posixPermissions] as? Int) ?? 0, 0o600, "the file is still private")
+        check(((attributes?[.size] as? Int) ?? Int.max) <= SettingsStore.maxBytes, "and within the size cap")
+        var second = FirstRun()
+        check(second.launch(hub: hub), "the first run starts again after a reset")
+        let off = FakeLogin()
+        _ = ResetSettings.perform(hub: hub, loginItem: off)
+        same(off.calls, [], "a login item that is off is left alone")
+        let refusing = FakeLogin()
+        refusing.status = .on
+        refusing.fail = true
+        same(ResetSettings.perform(hub: hub, loginItem: refusing).loginItemError, "Refused.", "a login item that cannot be turned off is reported")
+        let broken = SettingsHub(read: { nil }, write: { _ in 3 })
+        let untouched = FakeLogin()
+        untouched.status = .on
+        same(ResetSettings.perform(hub: broken, loginItem: untouched), ResetSettings.Outcome(settingsReset: false, loginItemError: nil), "a refusal changes nothing")
+        same(untouched.calls, [], "and leaves the login item alone")
+        check(MenuSpec.entries(MenuInputs(started: false)).contains { if case .action(.resetSettings, _, let e, _, _) = $0 { return !e } else { return false } }, "reset waits for the core to start")
         b.shutdown()
     }
 

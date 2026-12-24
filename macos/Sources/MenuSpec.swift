@@ -56,7 +56,7 @@ enum MenuAction: Equatable {
     case toggleReminder
     /// nil is "No output".
     case chooseOutput(String?)
-    case testAnnouncement, rebuildPhrases, openSettings, openHelp, openWelcome, openAbout, quit
+    case testAnnouncement, rebuildPhrases, openSettings, resetSettings, openHelp, openWelcome, openAbout, quit
 }
 
 indirect enum MenuEntry {
@@ -80,6 +80,7 @@ struct MenuInputs {
     var status: CoreStatus = .startup
     var problems: [Problem] = []
     var audioProblem: String?
+    var welcomeProblem = false
     var preparingVoices = false
     var started = true
     var outputRunning = false
@@ -114,6 +115,7 @@ enum MenuSpec {
         if let firmware = StatusText.firmwareLine(i.status) { out.append(.line(firmware)) }
         for problem in i.problems { out.append(.line(StatusText.problemLine(problem))) }
         if let audio = i.audioProblem { out.append(.line(audio)) }
+        if i.welcomeProblem { out.append(.line(StatusText.welcomeProblem)) }
         if i.preparingVoices { out.append(.line(StatusText.preparingVoices)) }
         for action in i.hotkeyProblems { out.append(.line("\(action.label): \(HotkeyText.unavailable)")) }
         out.append(.action(.speakStatus, title: StatusText.speakStatusItemTitle(started: i.started), enabled: i.started,
@@ -145,6 +147,7 @@ enum MenuSpec {
                            enabled: !i.preparingVoices, checked: nil, shortcut: nil))
         out.append(.separator)
         out.append(.action(.openSettings, title: settingsTitle, enabled: true, checked: nil, shortcut: nil))
+        out.append(.action(.resetSettings, title: ResetSettings.menuTitle, enabled: i.started, checked: nil, shortcut: nil))
         out.append(.action(.openHelp, title: helpTitle, enabled: true, checked: nil, shortcut: nil))
         out.append(.action(.openWelcome, title: welcomeTitle, enabled: true, checked: nil, shortcut: nil))
         out.append(.action(.openAbout, title: aboutTitle, enabled: true, checked: nil, shortcut: nil))

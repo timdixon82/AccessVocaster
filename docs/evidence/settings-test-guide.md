@@ -4,6 +4,8 @@ Keyboard only. VoiceOver on. Every step is safe to stop after. Nothing here touc
 
 ## Step 1. Start the app
 
+For a fresh start, quit the app first: a menu bar app that is still running only comes to the front when you open it again, and it can write its settings back. Choose Quit in its menu and wait until it has gone. Then, in Terminal, type `rm -r ~/Library/Application\ Support/AccessVocaster` and press Return. It may say the folder does not exist. That is fine. The easier way, with the app running, is the menu item Reset all settings to defaults: open the menu, then press Down Arrow to it, press Return, then choose Reset all settings in the alert. Return alone should choose Cancel, but only a VoiceOver run can confirm that Cancel is the default button, so check it by pressing Return once and hearing that nothing is reset. The Welcome window then opens at once.
+
 Open the AccessVocaster build. Expected: no window at first sound; the Welcome window opens once, with keyboard focus on its heading. VoiceOver reads the title "Welcome to AccessVocaster", then three short paragraphs. Report anything read twice.
 
 ## Step 2. Welcome buttons
@@ -16,7 +18,7 @@ Press Control Option M. Move to the AccessVocaster item. Expected label: "Access
 
 ## Step 4. Walk the menu
 
-Open the item and press Down Arrow through the menu. Choose Help to confirm it opens the Help window, then reopen the menu and choose Welcome to confirm it reopens the Welcome window. Expected order: status line, Speak status, Announcements, Reminder while muted, Output, Test announcement, Settings, Help, Welcome, About, Quit. Each is read with its state first. Press Escape to close.
+Open the item and press Down Arrow through the menu. Choose Help to confirm it opens the Help window, then reopen the menu and choose Welcome to confirm it reopens the Welcome window. Expected order: status line, Speak status, Announcements, Reminder while muted, Output, Test announcement, Clear and rebuild spoken phrases, Settings, Reset all settings to defaults, Help, Welcome, About, Quit. Each is read with its state first. Press Escape to close.
 
 ## Step 5. Open Settings
 
