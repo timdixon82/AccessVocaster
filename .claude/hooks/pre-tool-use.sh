@@ -14,16 +14,44 @@
 input=$(cat)
 tool_name=$(printf '%s' "$input" | jq -r '.tool_name // ""' 2>/dev/null)
 
-# Only gate Bash and GitHub MCP tools. Everything else falls through.
-case "$tool_name" in
+# True for a connector (MCP) tool that merges, under any server name (work folder
+# 073). Read-only verbs are excluded. A tool that only has "merge" somewhere in its
+# name counts on GitHub servers only.
+is_mcp_merge() {
+  local name server tool
+  name=$(printf '%s' "$tool_name" | tr '[:upper:]' '[:lower:]')
+  case "$name" in mcp__*__*) : ;; *) return 1 ;; esac
+  tool="${name##*__}"
+  server="${name%__*}"
+  case "$tool" in get*|list*|search*|read*|check*|is_*|disable*) return 1 ;; esac
+  case "$tool" in
+    *merge_pull_request*|*mergepullrequest*|*merge_pr|*merge_branch*|*mergebranch*|*auto_merge*|*automerge*|update_pull_request_branch) return 0 ;;
+    *merge*) case "$server" in *github*) return 0 ;; esac ;;
+  esac
+  return 1
+}
+
+# A GitHub connector is any MCP server with "github" in its name (plugin, claude.ai
+# and other forms, work folder 074). The deny-list sees its tools as mcp__github__<tool>.
+# Pre-approval still uses the real name, so it stays limited to mcp__github__.
+# shortcut: a GitHub server registered without "github" in its name is not seen;
+# add its name here if one is ever connected.
+deny_name="$tool_name"
+lower_name=$(printf '%s' "$tool_name" | tr '[:upper:]' '[:lower:]')
+case "$lower_name" in
+  mcp__*__*) case "${lower_name%__*}" in *github*) deny_name="mcp__github__${lower_name##*__}" ;; esac ;;
+esac
+
+# Only gate Bash, GitHub MCP tools and connector merge tools. The rest falls through.
+case "$deny_name" in
   Bash|mcp__github*) : ;;
-  *) exit 0 ;;
+  *) is_mcp_merge || exit 0 ;;
 esac
 
 if [ "$tool_name" = "Bash" ]; then
   action=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' 2>/dev/null)
 else
-  action="$tool_name $(printf '%s' "$input" | jq -rc '.tool_input // {}' 2>/dev/null)"
+  action="$deny_name $(printf '%s' "$input" | jq -rc '.tool_input // {}' 2>/dev/null)"
 fi
 
 decision() {  # $1 = allow, ask or deny, $2 = reason
@@ -81,7 +109,7 @@ else
     # Fail safe: if key extraction fails, scan the full action.
     scan_text="$action"
   else
-    scan_text="$tool_name $mcp_keys"
+    scan_text="$deny_name $mcp_keys"
   fi
 fi
 
@@ -120,6 +148,11 @@ fi
 raw_denylist='push [^|]*['"'"'"]--force['"'"'"]|push [^|]*['"'"'"]-f['"'"'"]( |$)|bash[^|]*-c[^|]*(push[^|]*--force|push[^|]*-f )'
 if printf '%s' "$action" | grep -qiE "$raw_denylist"; then
   decision deny "Blocked by the hard deny-list in CLAUDE.md. Force-push, branch or repository deletion, history rewrite, visibility or branch-protection change, collaborator change, release deletion, and disabling scanning are never permitted."
+fi
+
+# A connector merge always prompts. No brief can pre-approve it.
+if is_mcp_merge; then
+  decision ask "This connector tool merges a pull request or a branch. Only Tim can approve that."
 fi
 
 # 2. Pre-approved actions in the current work folder's brief.
@@ -182,7 +215,7 @@ if [ "$tool_name" = "Bash" ] && [ -z "$gate_ok" ]; then
     deny) decision deny "Blocked by the hard deny-list in CLAUDE.md. A push that forces, deletes, mirrors or prunes is never permitted." ;;
     ask) decision ask "$ask_reason" ;;
     *)  # The guard failed to run: fail closed for anything that looks risky.
-      if printf '%s' "$action" | grep -qE 'git.*push|gh.*merge'; then decision ask "$ask_reason"; fi ;;
+      if printf '%s' "$action" | tr '\n' ' ' | grep -qE 'git.*push|gh.*([Mm]erge|enqueuePullRequest)'; then decision ask "$ask_reason"; fi ;;
   esac
 fi
 

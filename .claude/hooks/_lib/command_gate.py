@@ -11,11 +11,14 @@ command runs in (the hook input's cwd) in _HOOK_CWD. Prints one line:
 Anything unexpected prints "refuse". Spec: work folder 062, Fix 1 and Fix 2.
 """
 import os
+import posixpath
 import re
 import shlex
 import string
 import subprocess
 import sys
+from itertools import takewhile
+from urllib.parse import unquote
 
 BAD_NORMAL = set(";&|<>(){}\\$`!#*?[]~\n\r\0")
 HEREDOC = re.compile(
@@ -362,8 +365,8 @@ def mcp_main():
 
 
 # Push guard (work folder 069). It runs for commands the gate did not pre-approve.
-# shortcut: a push inside a script file, alias or variable is not seen; a GitHub
-# ruleset on main is the control for that.
+# shortcut: a push inside a script file, alias or variable is not seen. This guard
+# cannot stop one, and this repository has no GitHub ruleset on main that would.
 SEPARATORS = "();<>|&\n"
 SHELLS = ("bash", "sh", "zsh", "dash", "eval")
 GIT_VALUED = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env")
@@ -460,6 +463,101 @@ def is_merge(args):
     return words[:2] == ["pr", "merge"]
 
 
+# Merges through 'gh api' (work folder 072). Short options of gh api that take a value.
+API_SHORT = {"X": "method", "f": "raw", "F": "typed", "H": "header", "q": "", "t": "", "p": ""}
+API_LONG = {"method": "method", "raw-field": "raw", "field": "typed", "header": "header",
+            "input": "input", "jq": "", "template": "", "preview": "", "hostname": "",
+            "cache": ""}
+MERGE_PATH = re.compile(r"(^|/)pulls/[^/]+/merge$|/(merges|merge-upstream)$")
+MERGE_MUTATION = re.compile(
+    r"\b(mergePullRequest|mergeBranch|enablePullRequestAutoMerge|enqueuePullRequest)\b")
+# Command substitutions and redirections, which would otherwise split a gh api call.
+SUBSTITUTION = re.compile(r"\$\([^()]*\)|`[^`]*`")
+REDIRECT = re.compile(r"(?:(?<!\d)\d+)?&?(?:>>?|<)&?[ \t]*[^\s;&|<>()]+")
+
+
+def api_parts(args):
+    """(positional arguments, [(kind, value)] options) for the words after 'gh api'."""
+    words, opts = [], []
+    k = 0
+    while k < len(args):
+        t = args[k]
+        k += 1
+        if t.startswith("--"):
+            name, eq, val = t[2:].partition("=")
+            if name in API_LONG:
+                if not eq:
+                    val = args[k] if k < len(args) else ""
+                    k += 1
+                opts.append((API_LONG[name], val))
+        elif t.startswith("-") and len(t) > 1:
+            for i, ch in enumerate(t[1:], 1):
+                if ch in API_SHORT:
+                    val = t[i + 1:]
+                    val = val[1:] if val.startswith("=") else val
+                    if not val:
+                        val = args[k] if k < len(args) else ""
+                        k += 1
+                    opts.append((API_SHORT[ch], val))
+                    break
+        else:
+            words.append(t)
+    return words, opts
+
+
+def api_path(endpoint):
+    """The endpoint as a lower-case path: no host, query, encoding or extra slashes."""
+    path = re.sub(r"(?i)^[a-z][a-z0-9+.-]*://[^/]*", "", endpoint)
+    path = unquote(re.split(r"[?#]", path)[0]).lower()
+    return posixpath.normpath("/" + path).lstrip("/")
+
+
+def is_api_merge(args):
+    """True if these gh arguments are a 'gh api' call that merges, or may merge."""
+    words, opts = api_parts(args)
+    if words[:1] != ["api"] or len(words) < 2:
+        return False
+    # Extra words end at a '#': the as-written reading in calls() still holds comments.
+    endpoint = words[1]
+    extra = [w for w in takewhile(lambda w: not w.startswith("#"), words[2:])
+             if not w.isdigit()]
+    path = api_path(endpoint)
+    fields = [(k, v) for k, v in opts if k in ("raw", "typed")]
+    has_input = any(k == "input" for k, _ in opts)
+    if path.split("/")[-1] == "graphql":
+        if has_input or any(w.startswith("$") for w in extra):
+            return True  # the query is not on the command line
+        for kind, value in fields:
+            name, _, query = value.partition("=")
+            if value.startswith("$"):
+                return True
+            if name == "query" and (
+                    MERGE_MUTATION.search(query) or query.startswith("$") or "`" in query
+                    or "$(" in query or (kind == "typed" and query.startswith("@"))):
+                return True
+        return False
+    methods = [v.upper() for k, v in opts if k == "method"]
+    method = methods[-1] if methods else ("POST" if fields or has_input else "GET")
+    write = (method not in ("GET", "HEAD") or bool(extra)
+             or any(k == "header" and "method-override" in v.lower() for k, v in opts))
+    if not write:
+        return False
+    # An endpoint that is wholly, or after pulls/N/ partly, a variable is unknown.
+    return bool(MERGE_PATH.search(path) or endpoint.startswith(("$", "`"))
+                or re.search(r"(^|/)pulls/[^/]+/[$`]", path))
+
+
+def api_merge_in(text, found):
+    """True if any gh call merges, reading the command as split and with
+    substitutions and redirections taken out."""
+    plain = REDIRECT.sub(" ", SUBSTITUTION.sub("$SUB", text))
+    try:
+        found = found + list(calls(plain))
+    except ValueError:
+        pass
+    return any(n == "gh" and is_api_merge(a) for n, a in found)
+
+
 def proven_push(cmd, cwd):
     """True only for one simple push that cannot reach main or master."""
     norm = walk(cmd)
@@ -475,12 +573,12 @@ def guard(cmd, cwd):
     try:
         found = list(calls(text))
     except ValueError:  # unreadable quoting: ask if it looks like a push or merge
-        risky = re.search(r"\bgit\b[\s\S]*\bpush\b|\bgh\b[\s\S]*\bmerge\b", text)
+        risky = re.search(r"\bgit\b[\s\S]*\bpush\b|\bgh\b[\s\S]*([Mm]erge|enqueuePullRequest)", text)
         return "ask" if risky else "ok"
     pushes = [p for n, a in found if n == "git" for p in [push_args(a)] if p is not None]
     if any(destructive(p) for p in pushes):
         return "deny"
-    if any(n == "gh" and is_merge(a) for n, a in found):
+    if any(n == "gh" and is_merge(a) for n, a in found) or api_merge_in(text, found):
         return "ask"
     if pushes and not proven_push(cmd, cwd):
         return "ask"
