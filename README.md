@@ -111,6 +111,10 @@ For the hardware delay check, start the app from Terminal with `build/AccessVoca
 
 Protocol facts were cross-checked against the Linux driver, which is a source for checking, not a base for this code: [Linux Scarlett2 mixer driver](https://github.com/torvalds/linux/blob/master/sound/usb/mixer_scarlett2.c). Also useful: [Vocaster notes in alsa-scarlett-gui](https://github.com/geoffreybennett/alsa-scarlett-gui/blob/master/docs/iface-vocaster.md). See [NOTICE](NOTICE).
 
+## About
+
+Created by Tim Dixon. Project page: [AccessVocaster on GitHub](https://github.com/timdixon82/AccessVocaster).
+
 ## Licence
 
 Apache License 2.0. See [LICENSE](LICENSE).

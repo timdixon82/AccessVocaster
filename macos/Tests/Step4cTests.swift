@@ -484,6 +484,13 @@ func runStep4cTests() {
         check(help.contains("never says connected or paired") && help.contains("headphone level dials are not reported"), "help: Bluetooth and dial limits")
         check(help.contains("announces only the controls it has checked"), "help: untested firmware")
         check(help.contains("Control and Option together are refused"), "help: the VoiceOver keys")
+        let about = WindowText.aboutBody(version: "0.1.0")
+        check(about.contains("Created by Tim Dixon."), "about: the author name")
+        check(about.contains("github.com/timdixon82/AccessVocaster"), "about: the project page text")
+        same(WindowText.projectURL.absoluteString, "https://github.com/timdixon82/AccessVocaster", "about: the exact project URL")
+        let ab = InfoWindowController.about(version: "0.1.0")
+        same(ab.buttons.map { $0.title }, ["Open project page on GitHub", "Close"], "about buttons")
+        check(ab.heading.level == 1 && ab.window?.initialFirstResponder === ab.heading, "about: heading first")
         let everything = WindowText.welcomeParagraphs + WindowText.privacyParagraphs + [help, WindowText.aboutBody(version: "0.1.0")]
         check(!everything.joined().contains("\u{2014}"), "no em dashes in the text")
     }
