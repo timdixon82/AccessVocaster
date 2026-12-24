@@ -21,6 +21,12 @@
 # a public static project. For a private PHP or WordPress project, remove
 # this workflow and rely on the Semgrep job in security.yml instead.
 #
+# Native-app projects also get a second job, analyze-swift, that analyses the
+# Swift Mac app on a pinned macOS runner (macos-15, Apple silicon) with a manual
+# build (sh macos/build.sh). The Rust job above is kept: the native-app to rust
+# mapping must stay (a template sync once dropped it). Other archetypes skip
+# the Swift job's steps. The Mac app is Apple silicon only.
+#
 # Language selection is archetype-aware: a project whose .github/ci-archetype
 # declares python-tool has no JavaScript at all, so CodeQL's "Initialise"
 # step analyses Python instead. Every other archetype keeps the existing
@@ -73,3 +79,37 @@ jobs:
           languages: ${{ steps.archetype.outputs.codeql_language }}
       - name: Analyse
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+
+  analyze-swift:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the CI archetype
+        id: archetype
+        run: |
+          if [ -f .github/ci-archetype ] && [ "$(tr -d '[:space:]' < .github/ci-archetype)" = "native-app" ]; then
+            echo "swift=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "swift=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install pinned toolchain from rust-toolchain.toml
+        if: steps.archetype.outputs.swift == 'true'
+        run: rustup toolchain install
+      - name: Initialise CodeQL
+        if: steps.archetype.outputs.swift == 'true'
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          languages: swift
+          build-mode: manual
+      - name: Build the Mac app
+        if: steps.archetype.outputs.swift == 'true'
+        run: sh macos/build.sh
+      - name: Analyse
+        if: steps.archetype.outputs.swift == 'true'
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          category: /language:swift

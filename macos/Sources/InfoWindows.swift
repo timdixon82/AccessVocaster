@@ -35,13 +35,7 @@ enum WindowText {
         "AccessVocaster \(version), for macOS 13 or later. \(architecture). AccessVocaster is independent and is not made or endorsed by Focusrite. It reads state and never changes a setting on the device."
     }
 
-    static var architecture: String {
-        #if arch(arm64)
-        return "Built for Apple silicon"
-        #else
-        return "Built for Intel"
-        #endif
-    }
+    static let architecture = "Built for Apple silicon only"
 
     static let aboutTitle = "About AccessVocaster"
 }

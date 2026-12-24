@@ -29,8 +29,8 @@ On untested firmware the app reads only the fields confirmed on hardware: Host m
 - Bluetooth power is not proof that a phone is connected.
 - No test has yet been run with VoiceOver or JAWS speech together with this app.
 - If you play announcements through the Vocaster itself, they can reach a call or recording. Choose a separate output, such as headphones on your computer.
-- Building the Mac app from source needs libusb and the Xcode command-line tools. It runs on the Rust core and the Rust reader, with no Python. The disk image carries its own pinned libusb, so the image needs neither.
-- A ready-made disk image for Apple Silicon Macs is built by the project's continuous integration (see Install and first open). It has not yet been tested on a clean machine.
+- Building the Mac app from source needs an Apple silicon Mac, libusb and the Xcode command-line tools. It runs on the Rust core and the Rust reader, with no Python. The disk image carries its own pinned libusb, so the image needs neither.
+- A ready-made disk image for Apple silicon Macs is built by the project's continuous integration (see Install and first open). It has not yet been tested on a clean machine.
 - The app is ad-hoc signed only. It is not notarised.
 
 ## Privacy
@@ -41,7 +41,7 @@ The identifier of the output you choose is stored on your Mac only, in the app's
 
 ## Install and first open
 
-The disk image is built by the Package macOS workflow and is a workflow artifact for now, not a release. It is for Apple Silicon Macs only (arm64); the file name says so. Minimum macOS version: 13.0. It has not yet been tested on a clean machine.
+The disk image is built by the Package macOS workflow and is a workflow artifact for now, not a release. It is for Apple silicon Macs only (arm64). There is no Intel or universal build, and none is planned. The file name says arm64. Minimum macOS version: 13.0. It has not yet been tested on a clean machine.
 
 The app is ad-hoc signed, not signed with a developer identity and not notarised. macOS therefore asks before the first open. The risk is that you are trusting this download without Apple's check, so verify it first.
 

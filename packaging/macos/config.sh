@@ -12,9 +12,8 @@ BUNDLE_ID="org.accessvocaster.app"
 # The oldest macOS the app supports (Q19). Stated in Info.plist and README.
 MIN_MACOS="13.0"
 
-# arm64 only until an x86_64 slice has been built and run on an Intel Mac or
-# under Rosetta. The file names carry this, so an untested slice is never
-# shipped unlabelled.
+# Apple silicon (arm64) only, by decision. There is no Intel or universal
+# build. The file names carry this.
 ARCH="arm64"
 
 APP_NAME="AccessVocaster"
