@@ -222,7 +222,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|mcp__github.*|mcp__.*([Mm][Ee][Rr][Gg][Ee]|update_pull_request_branch).*|mcp__.*[Gg][Ii][Tt][Hh][Uu][Bb].*__.*",
+        "matcher": "Bash|mcp__github.*|mcp__.*([Mm][Ee][Rr][Gg][Ee]|update_pull_request_branch|[Uu][Pp][Dd][Aa][Tt][Ee][_-]?[Bb][Rr][Aa][Nn][Cc][Hh]|[Uu][Pp][Dd][Aa][Tt][Ee][_-]?([Gg][Ii][Tt][_-]?)?[Rr][Ee][Ff]|[Ff][Oo][Rr][Cc][Ee][_-]?[Uu][Pp][Dd][Aa][Tt][Ee]|[Ff][Ii][Ll][Ee]|[Cc][Oo][Mm][Mm][Ii][Tt]|([Dd][Ee][Ll][Ee][Tt][Ee]|[Rr][Ee][Mm][Oo][Vv][Ee])[_-]?([Bb][Rr][Aa][Nn][Cc][Hh]|[Rr][Ee][Pp][Oo]|[Rr][Ee][Ll][Ee][Aa][Ss][Ee]|[Rr][Ee][Ff]|[Gg][Ii][Tt][_-]?[Rr][Ee][Ff]|[Tt][Aa][Gg])).*|mcp__.*[Gg][Ii][Tt][Hh][Uu][Bb].*__.*",
         "hooks": [
           {
             "type": "command",
@@ -234,7 +234,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|Write|Edit|mcp__github.*",
+        "matcher": "Bash|Write|Edit|mcp__github.*|mcp__.*([Mm][Ee][Rr][Gg][Ee]|update_pull_request_branch|[Uu][Pp][Dd][Aa][Tt][Ee][_-]?[Bb][Rr][Aa][Nn][Cc][Hh]|[Uu][Pp][Dd][Aa][Tt][Ee][_-]?([Gg][Ii][Tt][_-]?)?[Rr][Ee][Ff]|[Ff][Oo][Rr][Cc][Ee][_-]?[Uu][Pp][Dd][Aa][Tt][Ee]|[Ff][Ii][Ll][Ee]|[Cc][Oo][Mm][Mm][Ii][Tt]|([Dd][Ee][Ll][Ee][Tt][Ee]|[Rr][Ee][Mm][Oo][Vv][Ee])[_-]?([Bb][Rr][Aa][Nn][Cc][Hh]|[Rr][Ee][Pp][Oo]|[Rr][Ee][Ll][Ee][Aa][Ss][Ee]|[Rr][Ee][Ff]|[Gg][Ii][Tt][_-]?[Rr][Ee][Ff]|[Tt][Aa][Gg])).*|mcp__.*[Gg][Ii][Tt][Hh][Uu][Bb].*__.*",
         "hooks": [
           {
             "type": "command",
