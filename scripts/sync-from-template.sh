@@ -77,7 +77,8 @@
 #
 # After syncing it:
 #   - Updates .claude/template-version with the master VERSION
-#   - Stamps .claude/template-hook-sha256 with the sha256 of pre-tool-use.sh
+#   - Stamps .claude/template-hook-sha256 with one sha256 over pre-tool-use.sh
+#     _lib/command_gate.py and _lib/connector_tools.sh
 #   - Runs the parity self-test (exits 1 on any failure)
 #
 # Usage:
@@ -125,13 +126,10 @@ ci_tool_state() {
   fi
 }
 
-sha256_of() {
-  local file="$1"
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$file" | cut -d' ' -f1
-  else
-    shasum -a 256 "$file" | cut -d' ' -f1
-  fi
+hook_sha256() {  # $1 = hooks folder; the hook, its helper and its library
+  cat "$1/pre-tool-use.sh" "$1/_lib/command_gate.py" "$1/_lib/connector_tools.sh" 2>/dev/null \
+    | if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi \
+    | cut -d' ' -f1
 }
 
 # Read the project type from .claude/project-type.
@@ -210,6 +208,14 @@ run_parity_test() {
     fi
   fi
 
+  local part
+  for part in command_gate.py connector_tools.sh; do
+    if ! cmp -s "$proj/.claude/hooks/_lib/$part" "$master/.claude/hooks/_lib/$part"; then
+      echo "  FAIL [$label] _lib/$part differs from master or is missing"
+      fail=1
+    fi
+  done
+
   if [ ! -f "$settings" ]; then
     echo "  FAIL [$label] settings.json missing"
     fail=1
@@ -253,7 +259,7 @@ run_parity_test() {
   fi
 
   if [ "$fail" -eq 0 ]; then
-    echo "  PASS [$label] all 7 gate-integrity checks passed"
+    echo "  PASS [$label] all gate-integrity checks passed"
     return 0
   else
     return 1
@@ -848,10 +854,9 @@ if [ "$prev_version" != "$master_version" ]; then
   changed=$((changed + 1))
 fi
 
-# Stamp sha256 of the newly-synced pre-tool-use.sh — only if changed.
-hook_path="$project_root/.claude/hooks/pre-tool-use.sh"
-if [ -f "$hook_path" ]; then
-  hook_sha="$(sha256_of "$hook_path")"
+# Stamp sha256 of the newly-synced hook and helper, only if changed.
+if [ -f "$project_root/.claude/hooks/pre-tool-use.sh" ]; then
+  hook_sha="$(hook_sha256 "$project_root/.claude/hooks")"
   sha_file="$project_root/.claude/template-hook-sha256"
   prev_sha="$(cat "$sha_file" 2>/dev/null | tr -d '[:space:]' || echo '')"
   if [ "$prev_sha" != "$hook_sha" ]; then
