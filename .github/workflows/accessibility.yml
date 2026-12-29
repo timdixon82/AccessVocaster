@@ -151,21 +151,21 @@ jobs:
           fi
 
       - name: Guard native-app archetype against web files
-        # native-app skips the web checks (see lint.yml and
-        # accessibility.yml) only while the facts hold: it fails if any
-        # tracked HTML, CSS or JavaScript file exists outside fuzz, target
-        # and .claude. It runs in ci.yml, lint.yml and accessibility.yml.
+        # native-app skips the web checks in lint.yml and accessibility.yml
+        # only while this holds: no tracked HTML, CSS, JavaScript, TypeScript,
+        # Vue, Svelte, Astro or SVG file outside fuzz, target and .claude. The same step runs in
+        # ci.yml, lint.yml and accessibility.yml.
         if: steps.archetype.outputs.is_native_app == 'true'
         run: |
-          files=$(git ls-files -- ':(icase)*.html' ':(icase)*.htm' ':(icase)*.xhtml' ':(icase)*.css' ':(icase)*.js' ':(icase)*.mjs' ':(icase)*.cjs' ':(icase)*.jsx' ':(icase)*.ts' ':(icase)*.tsx' ':(icase)*.svg' ':!fuzz/' ':!target/' ':!.claude/')
+          files=$(git ls-files -- ':(icase)*.html' ':(icase)*.htm' ':(icase)*.xhtml' ':(icase)*.css' ':(icase)*.js' ':(icase)*.mjs' ':(icase)*.cjs' ':(icase)*.jsx' ':(icase)*.ts' ':(icase)*.tsx' ':(icase)*.vue' ':(icase)*.svelte' ':(icase)*.astro' ':(icase)*.svg' ':!fuzz/' ':!target/' ':!.claude/')
           if [ -n "$files" ]; then
             echo "native-app archetype declared, but web files are tracked:"
             echo "$files"
             exit 1
           fi
-          echo "native-app archetype: no tracked HTML, CSS or JavaScript."
-          echo "Web checks are skipped because the native app is covered by"
-          echo "rust.yml and the Swift accessibility-tree tests."
+          echo "native-app archetype: no tracked web files."
+          echo "Web checks are skipped. The project's own native build and"
+          echo "accessibility tests must cover the app."
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         if: steps.archetype.outputs.is_browser_extension != 'true' && steps.archetype.outputs.is_python_tool != 'true' && steps.archetype.outputs.is_native_app != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true' && steps.archetype.outputs.is_wordpress_theme != 'true'
@@ -266,8 +266,7 @@ jobs:
         run: |
           echo "This project's .github/ci-archetype declares native-app."
           echo "It has no web surface: the guard step above confirmed no"
-          echo "tracked HTML, CSS or JavaScript. The native app is covered"
-          echo "by rust.yml and the Swift accessibility-tree tests."
+          echo "tracked web files. This workflow does not test the native app."
 
       - name: Note that this project has no rendered surface to scan (python-tool)
         if: steps.archetype.outputs.is_python_tool == 'true'
