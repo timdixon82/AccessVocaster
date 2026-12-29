@@ -164,6 +164,16 @@ if [ -f "$tv_file" ]; then
 
 fi
 
+# ── Kept workflows not yet reviewed (Decision 025) ──────────────────────────
+# Prints a count only. Nothing read from the record is ever printed.
+review_file="$proj/.claude/workflow-review.md"
+if [ -f "$review_file" ]; then
+  unreviewed=$(grep -cE '^- [A-Za-z0-9._-]+: not reviewed\.' "$review_file" 2>/dev/null || true)
+  if [ "${unreviewed:-0}" -gt 0 ] 2>/dev/null; then
+    echo "Workflow review: ${unreviewed} kept workflow file(s) not yet reviewed, listed in .claude/workflow-review.md."
+  fi
+fi
+
 # ── Backport candidates from external projects (ADR-033-1 to ADR-033-6) ─────
 #
 # Pull model: AgentTeam reads .claude/backport-candidates.md from each
