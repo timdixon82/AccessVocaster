@@ -30,7 +30,8 @@ Rollback: revert the merge commit through a new pull request.
 ## Definition of done
 
 - [ ] The four workflows match the template.
-- [ ] All pull request checks pass, including the CodeQL upload jobs.
+- [ ] All pull request checks pass.
+- [ ] After merge, all four CodeQL jobs succeed and new analyses appear (CodeQL does not run on pull requests).
 - [ ] Jed returns pass.
 - [ ] `.claude/workflow-review.md` records the decisions.
 

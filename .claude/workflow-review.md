@@ -10,7 +10,7 @@ Sync rewrites this file and keeps only those lines. A line goes back to
 
 ## Files
 
-- accessibility.yml: not reviewed. Template version 1.17.0. Template file id c8512b4f.
-- ci.yml: not reviewed. Template version 1.17.0. Template file id caf3de2c.
-- codeql.yml: not reviewed. Template version 1.17.0. Template file id 0cc64d09.
-- lint.yml: not reviewed. Template version 1.17.0. Template file id b11bcf70.
+- accessibility.yml: reviewed. Template version 1.17.0. Template file id c8512b4f. Decision: adopted the template version, reviewed by Jed.
+- ci.yml: reviewed. Template version 1.17.0. Template file id caf3de2c. Decision: adopted the template version, reviewed by Jed.
+- codeql.yml: reviewed. Template version 1.17.0. Template file id 0cc64d09. Decision: adopted the template version, reviewed by Jed.
+- lint.yml: reviewed. Template version 1.17.0. Template file id b11bcf70. Decision: adopted the template version, reviewed by Jed.
