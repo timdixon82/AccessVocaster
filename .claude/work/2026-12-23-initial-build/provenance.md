@@ -54,7 +54,7 @@ Status: draft for Tim's decision (Q1) and Jed's review. Date: 2026-12-23. This i
 ### 6. Names, identifiers and trademarks
 
 - "Vocaster" and "Focusrite" are Focusrite's marks. Descriptive use ("for the Focusrite Vocaster Two") is normal, but the project name and icon must not suggest official status. Add "independent project, not made or endorsed by Focusrite" to the README and app. I did not research trademark law in depth; "AccessVocaster" as a name should be checked by Jed.
-- The prototype bundle identifier `net.timdixon.vocasterfeedback.prototype` is Tim's personal domain. Decide whether it should stay in a public repository.
+- The prototype bundle identifier `the old personal-domain bundle identifier` is Tim's personal domain. Decide whether it should stay in a public repository.
 
 ## Licence recommendation
 

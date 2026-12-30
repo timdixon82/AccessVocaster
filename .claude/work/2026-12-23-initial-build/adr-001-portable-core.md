@@ -16,6 +16,8 @@ The prototype is Swift for the Mac interface, a Python bridge and state model, a
 6. Speech is pre-rendered per user on their own machine into memory buffers for the closed phrase set and played on an always-running engine bound to the chosen output. Live synthesis is used only for text that is not time-critical.
 7. Reading is driven by device notifications, with a 25 ms poll as fallback per register group.
 8. Reader access is limited by type: reads go through a `RegisterId` enum and a three-command allow-list, and the snapshot type has no field for personal identifiers.
+9. No firmware lock (Q27, Q28). The app keeps a "tested with" firmware list. Untested firmware gets a one-time notice naming it, all structural reply checks stay on, and only validated controls are announced.
+10. Ship an installable macOS package so users need not build (Tim, revisits Q21): relocatable bundle with the Rust helper and a pinned, checksummed, bundled libusb dylib (LGPL); no Python or Homebrew; universal build or labelled arm64 and x86_64 packages; a .dmg (or .pkg); no Apple-generated speech shipped, cache built per user at first run. Releases are manual drafts behind Tim's protected environment. Frictionless install needs Developer ID signing and notarisation, which needs Tim's Apple Developer membership. Options and order of work are in `architecture.md` section 8. Packaging is blocked until the Python bridge is replaced.
 
 ## Alternatives considered
 
@@ -44,6 +46,9 @@ Costs:
 - Bluetooth outputs and live speech cannot meet 100 ms, and gain is measured after its settle window. Help states this.
 - libusb stays as an LGPL dependency on Mac. Notice and source offer go in `NOTICE`.
 - The Windows outcome is open, and the UTM test is weaker evidence than a physical PC. If the Windows driver does not run on an ARM guest, the VM approach changes.
+
+- Untested firmware is allowed, so a changed reply format is caught only by structural checks, not by a version gate. The tested list and the hardware matrix must be kept current.
+- Unsigned distribution is poor for screen reader users; the cost of an Apple Developer membership is Tim's decision.
 
 ## Follow-up
 

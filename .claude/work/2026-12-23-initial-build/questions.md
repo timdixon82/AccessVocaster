@@ -9,7 +9,7 @@ Q10 Mute speech latency target under 300 ms: A accept (recommended), B other.
 Q11 Windows VM tool and Windows licence: A you choose and supply, B I propose options.
 
 Q12 Bundle identifier: A neutral one tied to the project name (recommended), B other.
-Q13 README and DESIGN.md say "the author" and drop the MacBook model and your name: A yes (recommended), B no.
+Q13 README and DESIGN.md say "the author" and drop the machine model and your name: A yes (recommended), B no.
 
 Q14 Brand: A native unbranded UI (recommended), B supply a brand file.
 Q15 Repeating muted reminder tone 220 ms (mute/unmute cues stay under 200 ms): A yes (recommended), B cap at 200 ms.
