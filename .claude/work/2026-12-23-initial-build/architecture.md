@@ -12,7 +12,7 @@ The architecture has three layers.
 2. A portable core library (Rust) that holds the state model, the announcement policy, the reminder timer and the settings schema. It has no audio and no USB code. It is identical on Mac and Windows.
 3. A thin native front end per platform: Swift and AppKit on Mac, and a Windows front end chosen when the Windows work starts. The front end owns menus, windows, audio playback, speech rendering, output selection and login launch.
 
-The Python layer and the Homebrew dependencies of the prototype go away. The tested ideas of the prototype stay: one serialised read-only transport, firmware lock, command allow-list, a pure state model, 180 ms gain settle, and no fallback to the default output.
+The Python layer and the Homebrew dependencies of the prototype go away. The tested ideas of the prototype stay: one serialised read-only transport, structural reply checks (no firmware lock, see section 4), command allow-list, a pure state model, 180 ms gain settle, and no fallback to the default output.
 
 ## 2. Stack choice and why
 
@@ -32,16 +32,21 @@ Rust workspace crates, from the bottom up:
 
 - `vocaster-protocol`. Pure functions, no I/O. Frame encode and decode, response validation, the capability table (offsets, types, ranges, evidence status), and the snapshot parser. A `RegisterId` enum is the only way to ask for a read, so arbitrary offsets cannot be built. The command allow-list lives here. The snapshot type has no field for serial number, Bluetooth address or device name, so those cannot be read, stored or logged (D1 enforced by type, not by convention).
 - `vocaster-transport`. A `Transport` trait with three operations: open, control transfer and wait for notification, plus close. Implementations: the Mac libusb transport, the simulated transport (fixtures, behind a `sim` feature), and the Windows transport (not chosen; see section 5).
-- `vocaster-reader`. The helper executable. It runs the connection state machine over a `Transport`, produces timestamped snapshots, and writes them to standard output as versioned JSON lines. It reports faults as typed codes: not found, busy, unsupported firmware, transfer error, timeout.
+- `vocaster-reader`. The helper executable. It runs the connection state machine over a `Transport`, produces timestamped snapshots, and writes them to standard output as versioned JSON lines. It reports faults as typed codes: not found, busy, untested firmware (notice, not a stop), invalid reply, transfer error, timeout.
 - `accessvocaster-core`. The state model (known, unknown, disconnected), event detection, the announcement policy (priority, coalescing, stale-drop, 180 ms gain settle, mute never dropped), the reminder scheduler, and the settings schema with validation. All time comes from an injected clock, so tests are deterministic. This crate also supervises the reader: spawn, heartbeat watchdog, kill, restart with backoff.
-- `accessvocaster-ffi`. The C interface. A static or dynamic library plus a generated header. The core calls the front end back with an `Announcement` (tone id, phrase key, fallback text, priority, supersede group) and the front end reports `announcement_done` and `output_state_changed`. The front end never decides priority.
+- `accessvocaster-ffi`. The C interface. A static or dynamic library plus a generated header. The core calls the front end back with an `Announcement` (tone id, phrase key, fallback text, priority, supersede group) and the front end reports `announcement_done` and `output_state_changed`. The front end never decides priority. The header is hand written and a test checks it against the Rust source (conformance-pr7, decision 2), not generated.
+  - Core API list (checked against `api.rs` at PR 11): `Core::new(clock, settings)`, `tick`, `on_reader_message` (earlier drafts said `on_reader_event`), `on_output_state`, `on_sleep`, `on_wake`, `next_announcement`, `announcement_done`, `settings_json`, `apply_settings_json`, `status_view`, `status_text`, `set_silenced`, `request_status_speech`, `request_test_announcement`, and `Core::on_reader_restarted` (called by the supervisor, not exposed over the C interface).
+  - Settings schema (version 1, `settings.rs`) now holds, besides the step 2 fields: voice, rate (50 to 200 percent, steps of 5), speech and tone volume (0 to 100), chosen output UID, welcome seen, per-event switches (mute, gain with Host and Guest, selection, connection, reminder events, Enhance, phantom power, Auto Gain, Bluetooth), three hotkeys, and notified firmware. A hotkey is one whole number (modifier bits above a 16 bit key code, zero means unset). The core enforces: at least one of Command, Control or Option, never Control with Option together, and no two actions on one key. Key codes are the platform's own, so a settings file is not portable between platforms.
+  - C interface: `av_abi_version`, `av_new`, `av_free`, `av_set_callbacks`, `av_poll`, `av_get_status`, `av_on_sleep`, `av_on_wake`, `av_on_output_state_changed` (values: available, lost, none chosen, chosen), `av_on_announcement_done`, `av_settings_get`, `av_settings_set`, `av_set_silenced`, `av_request_status_speech`, `av_request_test_announcement`. Callbacks: `announcement`, `status_changed`, `settings_changed`, `notice_seen_persist`. ABI version 1.
 
 Front end responsibilities (per platform):
 
 - Menu bar or tray item, accessible label, menus and the settings window.
 - Audio service: output selection by stable system identifier, tone and phrase playback, speech rendering and the phrase cache.
 - Output monitoring, sleep and wake notifications, login item, global hotkeys.
-- Persisting the settings JSON that the core defines. The core owns the schema, ranges and defaults; the platform only stores the blob.
+- Persisting the settings JSON that the core defines. The core owns the schema, ranges and defaults; the platform only stores the blob (Mac: one file in Application Support, mode 0600, atomic replace). The platform keeps no setting of its own; a legacy preference is read once, copied into the core, then deleted.
+- Global hotkeys: Mac uses Carbon `RegisterEventHotKey` (no permission prompt), behind a registrar protocol. A hotkey only calls an app action and never reaches the device. No event tap or global event monitor, enforced by `scripts/check-swift-audio-rules.sh`.
+- Login item: `SMAppService.mainApp`, off by default, behind a protocol.
 
 Dependency rule: front ends depend on the core through the C interface only. The core depends on no audio or UI library. The reader depends on nothing but the protocol and transport crates.
 
@@ -51,7 +56,8 @@ Facts from the prototype, verified on the maintainer's unit (see `HANDOVER.md`):
 
 Rules the transport enforces in code, each with a test:
 
-1. Open only the device whose vendor, product and firmware identifier are on the capability table. Unknown firmware: stop, report "unsupported", read nothing (R-0.3).
+1. Open only a device whose vendor and product identifiers are on the capability table. The app is not tied to one firmware version (Q27, Q28). The capability table holds a "tested with" firmware list, shown in help and the hardware matrix. Firmware not on the list is "untested", not refused. On first connection to untested firmware the app announces once, naming the firmware, that it is untested, and records that it has done so for that firmware. It then announces only controls whose replies pass validation (validated controls).
+   Structural checks stay on every reply for every firmware: frame length, sequence match, error-code field, value within the table's range and type, and register id on the allow-list. A reply that fails a check is dropped, never announced, and that control is reported "unknown". Repeated failures on a control stop reads of that control. The command allow-list and read-only rules below apply to all firmware. Replaces the firmware lock of R-0.3.
 2. Claim interface 3 only. Never claim, detach, reset or alter interfaces 0 to 2. Never call device reset, set configuration, set alternate setting or detach kernel driver.
 3. The command allow-list holds three commands: the two session-start commands and the read-data command. The prototype's guard already does this. Session-start commands are classified by Jed as "initialise session, no setting change" in the protocol facts document, and Jed signs that classification.
 4. Reads go through `RegisterId`, which limits them to the registers in the capability table.
@@ -130,7 +136,7 @@ The same flow. Phrases render once per user into buffers using the Windows speec
 
 ### Reader state machine
 
-States: searching, opening, initialising, running, busy, unsupported, fault. Hot-plug events trigger a search; a one-second enumeration poll is the fallback. Any transfer error drops to searching and releases the claim.
+States: searching, opening, initialising, running, busy, fault. Untested firmware is a flag on running, not a state. Hot-plug events trigger a search; a one-second enumeration poll is the fallback. Any transfer error drops to searching and releases the claim.
 
 ### Supervision
 
@@ -178,18 +184,44 @@ Mac app bundle layout:
 
 - `Contents/MacOS/AccessVocaster` (Swift front end, links the core library).
 - `Contents/Helpers/accessvocaster-reader` (Rust helper).
-- `Contents/Frameworks/libusb-1.0.dylib` (LGPL, built from pinned source, install name rewritten to a path relative to the bundle).
+- `Contents/Frameworks/libusb-1.0.0.dylib` (LGPL, built from pinned source, install name rewritten to a path relative to the bundle).
 - Resources: tones are generated in code. No speech files are shipped.
 
 Rules:
 
 - No Homebrew, no external Python, no external libusb. Build script check: `otool -L` on every binary lists only system libraries and `@rpath` or `@loader_path` entries, and a search for `/opt/homebrew` and `/usr/local` in every binary and plist finds nothing. This check runs in CI and fails the build.
-- First release is arm64 only, named so in the file name and help, matching the hardware matrix (Apple Silicon only). Intel and universal builds are added only when tested on an Intel Mac.
+- Architecture: a universal binary (arm64 and x86_64) if both slices can be built and the x86_64 slice tested on an Intel Mac. Otherwise ship arm64 only, labelled so in the file name and help, and a separate x86_64 package only once tested. Never ship an untested slice unlabelled.
 - Minimum macOS version: proposed macOS 13, because the system login item API needs it. To be confirmed against the test Mac.
-- Signing: ad-hoc only until Tim supplies credentials and approves. The README explains how to open an unsigned app by keyboard. The release package is a zip or disk image, produced by a script.
+- Package format: a disk image (.dmg) holding the app, or a signed installer (.pkg). Recommended: .dmg, because it needs no installer privileges and the app is dragged to Applications. Built by a script, with a SHA-256 checksum file.
+- Pinned, checksummed libusb: `packaging/macos/` holds the libusb version, source URL and SHA-256. The build script downloads, verifies the checksum and fails on mismatch, then builds the dylib with an `@rpath` install name.
+- Speech: no Apple-generated audio is shipped. The speech cache is built per user on first run (section 5).
 - Bundle identifier: neutral, tied to the project name, not Tim's domain (Jed's finding). Tim decides the exact value.
 - libusb obligations: LGPL text, notice and a source offer in `NOTICE`; the dynamic library can be replaced by the user. The helper's own code is Apache-2.0.
 - Clean-machine test: a clean macOS virtual machine with no developer tools (UTM supports this on Apple Silicon), or a spare Mac, before every release. Hosted CI runners have Homebrew installed, so the linkage check, not the runner, is the proof in CI.
+
+### Signing, notarisation and the install experience
+
+Plainly: installing from the internet without Gatekeeper warnings needs Developer ID signing and Apple notarisation. That needs a paid Apple Developer Program membership, held by Tim or an organisation he names, a Developer ID Application certificate (plus a Developer ID Installer certificate for .pkg), and an App Store Connect API key or app-specific password for notarisation. Hardened runtime must be on, and the app, helper and dylib must each be signed inside-out. This revisits Q21. Without it, macOS blocks the first open, and a screen reader user must go through System Settings, Privacy and Security, which is hard to do and trains users to lower their guard.
+
+Options:
+
+- A. Developer ID signed, notarised and stapled .dmg. Recommended. Opens with no warning, works offline.
+- B. Ad-hoc signed, unnotarised .dmg with keyboard-only instructions. No cost, poor experience, acceptable only as a pre-release or beta.
+- C. Users build from source. Rejected by Tim's requirement.
+
+Secrets handling: signing and notarisation credentials live only as secrets in the protected GitHub environment, never in the repository, logs or release notes. Jed reviews the workflow (Tier 2).
+
+Order of work:
+
+1. Tim decides A or B for the first release, and whether to enrol in the Apple Developer Program.
+2. Sean builds the unsigned bundle and the linkage check, then the pinned libusb build and the .dmg script, with ad-hoc signing.
+3. Clean-machine test in a macOS VM (section 8 rules), and on an Intel Mac if a universal build is claimed.
+4. If A: add Developer ID signing and notarisation to the script, tested locally, then to the release workflow.
+5. Release workflow: manual trigger, protected environment with Tim as required reviewer, builds, checks, checksums, creates a draft release. Carol and Jed sign off, Tim publishes by hand.
+
+### What still depends on the Python bridge being replaced
+
+The package cannot be built from the prototype. It is blocked until: the Rust protocol crate and reader replace the C and libusb helper and the Python bridge; the core replaces the Python state model; the Swift front end drops its Python process launch and Homebrew paths; and the speech cache replaces any shipped or `say`-only audio. Until then the prototype remains developer-only.
 
 ## 9. Continuous integration
 
@@ -205,7 +237,7 @@ On every pull request:
 
 Nightly: fuzz run and accelerated soak.
 
-Release: a manual workflow that builds the bundle, produces checksums and drafts a release. It publishes nothing without Tim's approval and Carol's and Jed's sign-off.
+Release: a manual workflow, run behind a protected GitHub environment that needs Tim's approval, builds the package, produces checksums and creates a draft release only. Tim publishes it by hand, after Carol's and Jed's sign-off. See section 8.
 
 ## 10. Windows validation in a UTM Windows 11 virtual machine
 
