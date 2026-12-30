@@ -4,7 +4,7 @@
 
 Copy the 1.17.0 template versions of four workflows into the project. The main change makes CodeQL build jobs run with a read-only token.
 
-- Status: `active`
+- Status: `done`
 - Branch: `chore/workflow-updates-1.17.0`
 - Blockers: Depends on pull request 23 (template sync).
 
