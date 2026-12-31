@@ -14,12 +14,25 @@
 #     scripts/next-q.sh           — question-numbering tool
 #     scripts/sync-from-template.sh — this script (self-updating in project)
 #
-#   Pass 1c — root and github template sync (verbatim overwrite):
+#   Pass 1c — root and github template sync (verbatim overwrite, except
+#   workflows, described below):
 #     .editorconfig               — editor configuration (team standard)
 #     .gitignore                  — NOT replaced. Required lines (today
 #                                   .claude/transcripts/) are appended if
 #                                   missing; nothing is removed or changed.
-#     .github/workflows/         — CI/CD workflow definitions
+#     .github/workflows/         - CI/CD workflow definitions. A project file
+#                                  is replaced only if it matches an earlier
+#                                  version of the same template in the master's
+#                                  git history, ignoring version pins; a newer
+#                                  project pin is carried over (see
+#                                  scripts/lib/workflow-match.sh). Any other
+#                                  copy, and any different file listed in
+#                                  .claude/workflows-protect, is kept, reported
+#                                  and recorded in .claude/workflow-review.md.
+#                                  A missing file is created. If SYNC_KEPT_FILE
+#                                  is set, the kept file names are also
+#                                  appended to that file. If SYNC_PINS_FILE is
+#                                  set, the kept pins are appended to it.
 #     .github/scripts/           - scripts the workflows call (today
 #                                  deploy-publish.sh, used by deploy.yml)
 #     .github/deploy-publish.txt - the project's Pages publish list. It is
@@ -77,7 +90,8 @@
 #
 # After syncing it:
 #   - Updates .claude/template-version with the master VERSION
-#   - Stamps .claude/template-hook-sha256 with the sha256 of pre-tool-use.sh
+#   - Stamps .claude/template-hook-sha256 with one sha256 over pre-tool-use.sh
+#     _lib/command_gate.py and _lib/connector_tools.sh
 #   - Runs the parity self-test (exits 1 on any failure)
 #
 # Usage:
@@ -125,13 +139,10 @@ ci_tool_state() {
   fi
 }
 
-sha256_of() {
-  local file="$1"
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$file" | cut -d' ' -f1
-  else
-    shasum -a 256 "$file" | cut -d' ' -f1
-  fi
+hook_sha256() {  # $1 = hooks folder; the hook, its helper and its library
+  cat "$1/pre-tool-use.sh" "$1/_lib/command_gate.py" "$1/_lib/connector_tools.sh" 2>/dev/null \
+    | if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi \
+    | cut -d' ' -f1
 }
 
 # Read the project type from .claude/project-type.
@@ -210,6 +221,14 @@ run_parity_test() {
     fi
   fi
 
+  local part
+  for part in command_gate.py connector_tools.sh; do
+    if ! cmp -s "$proj/.claude/hooks/_lib/$part" "$master/.claude/hooks/_lib/$part"; then
+      echo "  FAIL [$label] _lib/$part differs from master or is missing"
+      fail=1
+    fi
+  done
+
   if [ ! -f "$settings" ]; then
     echo "  FAIL [$label] settings.json missing"
     fail=1
@@ -253,7 +272,7 @@ run_parity_test() {
   fi
 
   if [ "$fail" -eq 0 ]; then
-    echo "  PASS [$label] all 7 gate-integrity checks passed"
+    echo "  PASS [$label] all gate-integrity checks passed"
     return 0
   else
     return 1
@@ -306,6 +325,18 @@ fi
   exit 1
 }
 
+# The workflow matching rules come from the master, never the project. Without
+# them every differing workflow is kept.
+if [ -f "$template/scripts/lib/workflow-match.sh" ]; then
+  # shellcheck source=scripts/lib/workflow-match.sh
+  . "$template/scripts/lib/workflow-match.sh"
+else
+  echo "  WARNING: scripts/lib/workflow-match.sh is missing from the master; every differing workflow is kept and the review record is not written"
+  wm_matches_template() { return 1; }
+  warn_history() { :; }
+  write_review_record() { :; }
+fi
+
 # ── The sync manifests ────────────────────────────────────────────────────────
 # Single source of truth for which paths are overwritten wholesale.
 # Agents are NOT in SYNC_MANIFEST; they use CORE/OVERLAY handling in Pass 2.
@@ -349,8 +380,34 @@ OLD_STATE_IS_FAILURE=false
 
 changed=0
 old_state_count=0
+kept_workflows=""   # workflow files left as the project's own version
+kept_workflow_names=""  # the same files, names only, one per line
+seen_workflows=""       # every workflow this run compared
+pin_records=""          # record lines for the newer version pins kept
+pins_held=0             # kept pins already reported by an earlier sync
+
+keep_workflow() {  # $1 = file name, $2 = reason
+  echo "  KEPT:      .github/workflows/$1 ($2)"
+  kept_workflows="${kept_workflows}  .github/workflows/$1"$'\n'
+  kept_workflow_names="${kept_workflow_names}$1"$'\n'
+  if [ -n "${SYNC_KEPT_FILE:-}" ]; then
+    printf '%s\n' "$1" >> "$SYNC_KEPT_FILE"
+  fi
+  if [ "$1" = "deploy.yml" ]; then
+    echo "  KEPT:      check that deploy.yml still works with .github/scripts/deploy-publish.sh, which sync does update"
+  fi
+}
 echo "sync-from-template.sh: syncing $project_root from $template"
 echo ""
+history_warning="$(warn_history "$template")"
+[ -z "$history_warning" ] || printf '%s\n\n' "$history_warning"
+
+# Pins already reported to this project are not reported again.
+_record="$project_root/.claude/workflow-review.md"
+reported_pins=""
+if [ -f "$_record" ] && [ ! -L "$_record" ]; then
+  reported_pins="$(tr -d '\r' < "$_record")"
+fi
 
 # Pre-flight: refuse to sync a project that has a tool folder at both paths.
 # This is a defect that sync must not paper over, so stop before any change.
@@ -521,14 +578,21 @@ if type_gets_workflows "$_project_type"; then
     # File-by-file sync: template files are added/updated in the project.
     # Files in the project that are not in the template are preserved.
     # Files listed in .claude/workflows-protect are never overwritten.
+    # A workflow that matches no template version is never overwritten either.
     for src_file in "$src_dir"/*; do
       [ -f "$src_file" ] || continue
       fname="$(basename "$src_file")"
       dst_file="$dst_dir/$fname"
 
+      [ "$item" = "workflows" ] && _is_workflow=true || _is_workflow=false
+
       # Check protect list (skip if filename matches any entry).
       if [ -n "$_protect_list" ] && printf '%s\n' "$_protect_list" | grep -qxF "$fname" 2>/dev/null; then
         echo "  protected: .github/$item/$fname"
+        [ "$_is_workflow" = false ] || seen_workflows="${seen_workflows}${fname}"$'\n'
+        if [ "$item" = "workflows" ] && [ -f "$dst_file" ] && ! cmp -s "$src_file" "$dst_file"; then
+          keep_workflow "$fname" "listed in workflows-protect and differs from the template"
+        fi
         continue
       fi
 
@@ -551,8 +615,52 @@ if type_gets_workflows "$_project_type"; then
         esac
       fi
 
+      [ "$_is_workflow" = false ] || seen_workflows="${seen_workflows}${fname}"$'\n'
+
       if [ -f "$dst_file" ] && cmp -s "$src_file" "$dst_file"; then
         echo "  unchanged: .github/$item/$fname"
+        continue
+      fi
+
+      if [ "$_is_workflow" = true ] && { [ -e "$dst_file" ] || [ -L "$dst_file" ]; }; then
+        if [ -L "$dst_file" ] \
+            || ! wm_matches_template "$template" "templates/.github/$item/$fname" "$dst_file"; then
+          keep_workflow "$fname" "matches no template version; template changes not applied"
+          continue
+        fi
+        # Only version pins differ from a template version. Take the template,
+        # keeping any project pin that is newer.
+        _merged="$(mktemp)"
+        if ! _pins="$(wm_merge_pins "$dst_file" "$src_file" "$_merged")"; then
+          rm -f "$_merged"
+          keep_workflow "$fname" "version pins cannot be compared safely; template changes not applied"
+          continue
+        fi
+        if cmp -s "$_merged" "$dst_file"; then
+          echo "  unchanged: .github/$item/$fname"
+        else
+          cp "$_merged" "$dst_file"
+          echo "  synced:    .github/$item/$fname"
+          changed=$((changed + 1))
+        fi
+        rm -f "$_merged"
+        _before="$pin_records"
+        add_pin_records "$fname" "$_pins"
+        while IFS= read -r _pin; do
+          [ -n "$_pin" ] || continue
+          # Every kept pin goes to the pull request, so a line added to the
+          # record by hand cannot hide one there.
+          [ -z "${SYNC_PINS_FILE:-}" ] || printf '%s\n' ".github/$item/$fname keeps the newer $_pin" >> "$SYNC_PINS_FILE"
+        done <<< "$(printf '%s\n' "$_pins" | sort -u)"
+        while IFS= read -r _line; do
+          [ -n "$_line" ] || continue
+          if grep -qxF -- "$_line" <<< "$reported_pins"; then
+            pins_held=$((pins_held + 1))
+          else
+            _short="${_line#- "$fname" keeps the newer }"
+            echo "  PIN KEPT:  .github/$item/$fname keeps the newer ${_short%. <!--*}"
+          fi
+        done <<< "${pin_records#"$_before"}"
         continue
       fi
 
@@ -561,6 +669,12 @@ if type_gets_workflows "$_project_type"; then
       changed=$((changed + 1))
     done
   done
+
+  if [ "$pins_held" -gt 0 ]; then
+    echo "  PINS HELD: newer project version pins reported before and still kept: $pins_held. See .claude/workflow-review.md."
+  fi
+
+  write_review_record "$template" "$project_root" "$(cat "$template/VERSION" 2>/dev/null || echo unknown)"
 
   # Pages publish list: project-owned. Created only when absent, never
   # overwritten, so it is deliberately NOT in GITHUB_TEMPLATES_MANIFEST (that
@@ -848,10 +962,9 @@ if [ "$prev_version" != "$master_version" ]; then
   changed=$((changed + 1))
 fi
 
-# Stamp sha256 of the newly-synced pre-tool-use.sh — only if changed.
-hook_path="$project_root/.claude/hooks/pre-tool-use.sh"
-if [ -f "$hook_path" ]; then
-  hook_sha="$(sha256_of "$hook_path")"
+# Stamp sha256 of the newly-synced hook and helper, only if changed.
+if [ -f "$project_root/.claude/hooks/pre-tool-use.sh" ]; then
+  hook_sha="$(hook_sha256 "$project_root/.claude/hooks")"
   sha_file="$project_root/.claude/template-hook-sha256"
   prev_sha="$(cat "$sha_file" 2>/dev/null | tr -d '[:space:]' || echo '')"
   if [ "$prev_sha" != "$hook_sha" ]; then
@@ -874,6 +987,14 @@ if run_parity_test "$project_root" "$template"; then
   echo "  The project section of CLAUDE.md was not touched, apart from its generated map."
   echo "  docs/ wiki was not touched."
   echo ""
+  [ -z "$history_warning" ] || printf '%s\n\n' "$history_warning"
+  if [ -n "$kept_workflows" ]; then
+    echo "Workflow files kept as the project's own version. Template changes,"
+    echo "including security fixes, were not applied. Compare each by hand with"
+    echo "templates/.github/workflows/ in the team repository:"
+    printf '%s' "$kept_workflows"
+    echo ""
+  fi
   echo "Review the changes, then open a pull request."
   echo "Opening a pull request is a gated action — pause for Tim's approval."
   if [ "$old_state_count" -gt 0 ]; then

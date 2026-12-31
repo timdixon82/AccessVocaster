@@ -21,8 +21,8 @@
 # code-type project that has neither manifest — a hand-written static site
 # with no package.json and no build step. Its contents (trimmed of
 # whitespace) must be one of: static-content, static-app, browser-extension,
-# php, python-tool, wordpress-theme. Only "static-content", "python-tool",
-# and "wordpress-theme" excuse a project from the no-manifest failure below;
+# php, python-tool, native-app, wordpress-theme. Only "static-content",
+# "python-tool", "native-app" and "wordpress-theme" excuse a project from the no-manifest failure below;
 # the other values exist so the file is a complete, self-documenting record
 # of the project's archetype even where a manifest already tells CI what to
 # do. See jacob-ci-archetypes.md section 2b.
@@ -36,6 +36,11 @@
 # project-local fix in Lire RSS Hermes
 # (docs/decisions/001-python-tool-ci-archetype.md in that project) and
 # upstreamed here.
+#
+# native-app: a desktop or command-line application in a compiled language
+# (for example Rust or Swift) with no web files. A guard step fails the job if
+# web files appear. The project's own workflows build and test the app; this
+# workflow does not.
 #
 # wordpress-theme: a classic WordPress theme with PHP templates, no
 # composer.json (no Composer dependencies), and often no package.json
@@ -118,7 +123,7 @@ jobs:
       # docs/stacks/wordpress.md.
       - name: Set up PHP
         if: hashFiles('composer.json') != ''
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # v2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a  # v2.41.0
         with:
           php-version: '8.3'
 
@@ -162,11 +167,33 @@ jobs:
           else
             echo "is_python_tool=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$value" = "native-app" ]; then
+            echo "is_native_app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_native_app=false" >> "$GITHUB_OUTPUT"
+          fi
           if [ "$value" = "wordpress-theme" ]; then
             echo "is_wordpress_theme=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_wordpress_theme=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Guard native-app archetype against web files
+        # native-app skips the web checks in lint.yml and accessibility.yml
+        # only while this holds: no tracked HTML, CSS, JavaScript, TypeScript,
+        # Vue, Svelte, Astro or SVG file outside fuzz, target and .claude. The same step runs in
+        # ci.yml, lint.yml and accessibility.yml.
+        if: steps.archetype.outputs.is_native_app == 'true'
+        run: |
+          files=$(git ls-files -- ':(icase)*.html' ':(icase)*.htm' ':(icase)*.xhtml' ':(icase)*.css' ':(icase)*.js' ':(icase)*.mjs' ':(icase)*.cjs' ':(icase)*.jsx' ':(icase)*.ts' ':(icase)*.tsx' ':(icase)*.vue' ':(icase)*.svelte' ':(icase)*.astro' ':(icase)*.svg' ':!fuzz/' ':!target/' ':!.claude/')
+          if [ -n "$files" ]; then
+            echo "native-app archetype declared, but web files are tracked:"
+            echo "$files"
+            exit 1
+          fi
+          echo "native-app archetype: no tracked web files."
+          echo "Web checks are skipped. The project's own native build and"
+          echo "accessibility tests must cover the app."
 
       - name: Fail if no manifest or excusing declaration was found
         if: |
@@ -174,11 +201,12 @@ jobs:
           hashFiles('composer.json') == '' &&
           steps.archetype.outputs.is_static_content != 'true' &&
           steps.archetype.outputs.is_python_tool != 'true' &&
+          steps.archetype.outputs.is_native_app != 'true' &&
           steps.archetype.outputs.is_wordpress_theme != 'true'
         run: |
           echo "No package.json or composer.json found at the repository root,"
           echo "and .github/ci-archetype does not declare \"static-content\","
-          echo "\"python-tool\", or \"wordpress-theme\". This is a code-type"
+          echo "\"python-tool\", \"native-app\", or \"wordpress-theme\". This is a code-type"
           echo "project, so one of these is expected. See the comments at the"
           echo "top of this workflow for what each manifest or declaration means."
           exit 1

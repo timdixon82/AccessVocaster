@@ -34,8 +34,30 @@ WORK_BASE="${REPO_ROOT}/.claude/work"
 
 # Resolve action text for the GitHub audit log.
 case "$tool_name" in
-  mcp__github*)
-    action=$(printf '%s' "$input" | jq -rc '.tool_input // {}' 2>/dev/null)
+  mcp__*)
+    # Match connectors as the safety hook does (work folder 077): any tool on a
+    # GitHub server, and merge, delete or file-write tools under other names.
+    # Both hooks load the same matching functions, so the two cannot differ.
+    # Without them, every connector call is logged by its keys only.
+    lib_missing=""
+    # shellcheck source=.claude/hooks/_lib/connector_tools.sh
+    . "$(dirname "${BASH_SOURCE[0]}")/_lib/connector_tools.sh" 2>/dev/null || lib_missing=1
+    server=$(printf '%s' "${tool_name%__*}" | tr '[:upper:]' '[:lower:]')
+    case "$server" in
+      *github*) : ;;
+      *) [ -n "$lib_missing" ] || is_mcp_merge || is_mcp_delete || is_mcp_file_write || is_mcp_ref_update || exit 0 ;;
+    esac
+    # A file write records where, never what: file content may hold personal data.
+    if [ -n "$lib_missing" ]; then
+      action=$(printf '%s' "$input" | jq -rc '.tool_input // {} | keys' 2>/dev/null)
+    elif is_mcp_file_write; then
+      action=$(printf '%s' "$input" | jq -rc '.tool_input // {}
+        | {owner, repo, branch, path: (.path // .file_path // .filePath),
+           files: [.files[]? | .path? // empty]}
+        | with_entries(select(.value != null and .value != []))' 2>/dev/null)
+    else
+      action=$(printf '%s' "$input" | jq -rc '.tool_input // {}' 2>/dev/null)
+    fi
     ;;
   Bash)
     action=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' 2>/dev/null)
@@ -130,7 +152,7 @@ fi
 
 # Job 1: GitHub audit log (git and gh commands only).
 case "$tool_name" in
-  mcp__github*)
+  mcp__*)
     log="${WORK_BASE}/$current_id/github-actions-log.md"
     [ -f "$log" ] || printf '# GitHub actions log\n\n' > "$log"
     printf -- '- [%s] %s | %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$tool_name" "$action" >> "$log"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # pre-tool-use.sh: the team's safety gate.
 #
-# Runs before Bash and GitHub MCP tool calls. It does four things:
+# Runs before Bash, GitHub MCP tool calls, and merge, delete, file-write and ref
+# update tools from other connectors. It is not a sandbox. It does four things:
 #   1. Hard-denies any action on the CLAUDE.md deny-list. Never overridable.
 #   2. Forces a prompt for a pull request merge, or a push that may reach main.
 #   3. Allows an action pre-approved in the current work folder's brief.md,
@@ -14,16 +15,34 @@
 input=$(cat)
 tool_name=$(printf '%s' "$input" | jq -r '.tool_name // ""' 2>/dev/null)
 
-# Only gate Bash and GitHub MCP tools. Everything else falls through.
-case "$tool_name" in
+# Which connector tools merge, delete, write a file or update a ref. Without this
+# library, a connector call that reaches the hook asks.
+lib_missing=""
+# shellcheck source=.claude/hooks/_lib/connector_tools.sh
+. "$(dirname "${BASH_SOURCE[0]}")/_lib/connector_tools.sh" 2>/dev/null || lib_missing=1
+
+# A GitHub connector is any MCP server with "github" in its name (plugin, claude.ai
+# and other forms, work folder 074). The deny-list sees its tools as mcp__github__<tool>.
+# Pre-approval still uses the real name, so it stays limited to mcp__github__.
+# shortcut: a GitHub server registered without "github" in its name is not seen;
+# add its name here if one is ever connected.
+deny_name="$tool_name"
+lower_name=$(printf '%s' "$tool_name" | tr '[:upper:]' '[:lower:]')
+case "$lower_name" in
+  mcp__*__*) case "${lower_name%__*}" in *github*) deny_name="mcp__github__${lower_name##*__}" ;; esac ;;
+esac
+
+# Only gate Bash, GitHub MCP tools and connector merge, delete, file-write and ref
+# update tools. The rest falls through.
+case "$deny_name" in
   Bash|mcp__github*) : ;;
-  *) exit 0 ;;
+  *) [ -n "$lib_missing" ] || is_mcp_merge || is_mcp_delete || is_mcp_file_write || is_mcp_ref_update || exit 0 ;;
 esac
 
 if [ "$tool_name" = "Bash" ]; then
   action=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' 2>/dev/null)
 else
-  action="$tool_name $(printf '%s' "$input" | jq -rc '.tool_input // {}' 2>/dev/null)"
+  action="$deny_name $(printf '%s' "$input" | jq -rc '.tool_input // {}' 2>/dev/null)"
 fi
 
 decision() {  # $1 = allow, ask or deny, $2 = reason
@@ -73,6 +92,12 @@ t = re.sub(r\"'[^']*'\", ' ', t)
 t = re.sub(r'\"(?:[^\"\\\\]|\\\\.)*\"', ' ', t, flags=re.DOTALL)
 sys.stdout.write(t)
 ")
+  # Work folder 075: apostrophes can pair up across the text above and hide what
+  # is between them. So also scan each command as the shell would read it, and,
+  # with a heredoc present, each line on its own.
+  scan_text="$scan_text
+$(_HOOK_MODE=lines _HOOK_ACTION="$action" \
+    python3 "$(dirname "${BASH_SOURCE[0]}")/_lib/command_gate.py" 2>/dev/null)"
 else
   # MCP path: tool name + JSON keys from .tool_input (not values).
   mcp_keys=$(printf '%s' "$input" \
@@ -81,7 +106,7 @@ else
     # Fail safe: if key extraction fails, scan the full action.
     scan_text="$action"
   else
-    scan_text="$tool_name $mcp_keys"
+    scan_text="$deny_name $mcp_keys"
   fi
 fi
 
@@ -110,7 +135,7 @@ denylist="$denylist"'|release delete|mcp__github__delete_release'
 # Disable scanning (gh CLI and GitHub MCP server)
 denylist="$denylist"'|disable[^|]*scan|scanning[^|]*disable|mcp__github__disable_secret_scanning|mcp__github__disable_code_scanning'
 
-if printf '%s' "$scan_text" | grep -qiE "$denylist"; then
+if is_mcp_delete || printf '%s' "$scan_text" | grep -qiE "$denylist"; then
   decision deny "Blocked by the hard deny-list in CLAUDE.md. Force-push, branch or repository deletion, history rewrite, visibility or branch-protection change, collaborator change, release deletion, and disabling scanning are never permitted."
 fi
 
@@ -120,6 +145,23 @@ fi
 raw_denylist='push [^|]*['"'"'"]--force['"'"'"]|push [^|]*['"'"'"]-f['"'"'"]( |$)|bash[^|]*-c[^|]*(push[^|]*--force|push[^|]*-f )'
 if printf '%s' "$action" | grep -qiE "$raw_denylist"; then
   decision deny "Blocked by the hard deny-list in CLAUDE.md. Force-push, branch or repository deletion, history rewrite, visibility or branch-protection change, collaborator change, release deletion, and disabling scanning are never permitted."
+fi
+
+if [ -n "$lib_missing" ] && [ "$tool_name" != "Bash" ]; then
+  decision ask "The safety hook cannot load its connector checks, so it cannot read this tool call safely. Only Tim can approve that."
+fi
+
+# A forced connector ref update is refused. One that may move main asks.
+if is_mcp_ref_update; then
+  case "$(ref_update_verdict)" in
+    deny) decision deny "Blocked by the hard deny-list in CLAUDE.md. Force-updating a ref is never permitted." ;;
+    ask) decision ask "This connector tool updates a ref that may be main or master, or cannot be read safely. Only Tim can approve that." ;;
+  esac
+fi
+
+# A connector merge always prompts. No brief can pre-approve it.
+if is_mcp_merge; then
+  decision ask "This connector tool merges a pull request or a branch. Only Tim can approve that."
 fi
 
 # 2. Pre-approved actions in the current work folder's brief.
@@ -176,13 +218,13 @@ fi
 if [ "$tool_name" = "Bash" ] && [ -z "$gate_ok" ]; then
   guard_out=$(_HOOK_MODE=guard _HOOK_ACTION="$action" _HOOK_CWD="$hook_cwd" \
     python3 "$(dirname "${BASH_SOURCE[0]}")/_lib/command_gate.py" 2>/dev/null)
-  ask_reason="This may push to main or master, or merge a pull request. Only Tim can approve that."
+  ask_reason="This may push to, write to or update main or master, make a forced ref update, merge, delete or change repository settings, rulesets or scanning on GitHub, or it cannot be read safely. Only Tim can approve that."
   case "$guard_out" in
     ok) : ;;
-    deny) decision deny "Blocked by the hard deny-list in CLAUDE.md. A push that forces, deletes, mirrors or prunes is never permitted." ;;
+    deny) decision deny "Blocked by the hard deny-list in CLAUDE.md. A push that forces, deletes, mirrors or prunes, a forced ref update, a hard reset, deleting a branch, release or repository, and changing visibility, branch protection, rulesets or collaborators, and turning off code or secret scanning, are never permitted." ;;
     ask) decision ask "$ask_reason" ;;
     *)  # The guard failed to run: fail closed for anything that looks risky.
-      if printf '%s' "$action" | grep -qE 'git.*push|gh.*merge'; then decision ask "$ask_reason"; fi ;;
+      if printf '%s' "$action" | tr '\n' ' ' | grep -qE 'git.*push|gh.*([Mm]erge|enqueuePullRequest|[Dd][Ee][Ll][Ee][Tt][Ee])|curl.*([Dd][Ee][Ll][Ee][Tt][Ee]|[Pp][Aa][Tt][Cc][Hh]|[Pp][Uu][Tt]|[Mm]erge|updateRef|createCommitOnBranch)'; then decision ask "$ask_reason"; fi ;;
   esac
 fi
 
@@ -205,6 +247,11 @@ mcp_branch_ok() {
   esac
   return 0
 }
+
+# A connector file write to main, master or no branch always prompts.
+if [ "$tool_name" != "Bash" ] && is_mcp_file_write && ! mcp_branch_ok; then
+  decision ask "This connector tool writes to main or master, or names no branch. Only Tim can approve that."
+fi
 
 # The six GitHub write tools name their target in .tool_input.owner and .repo.
 # Allow only when both are strings naming this project's origin (any case). For a

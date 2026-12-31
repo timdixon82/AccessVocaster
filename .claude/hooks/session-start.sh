@@ -108,13 +108,12 @@ if [ -f "$tv_file" ]; then
       expected_sha="$(tr -d '\n\r' < "$sha_file")"
       chook="$proj/.claude/hooks/pre-tool-use.sh"
       if [ -f "$chook" ] && [ -n "$expected_sha" ]; then
-        if command -v sha256sum >/dev/null 2>&1; then
-          actual_sha="$(sha256sum "$chook" | cut -d' ' -f1)"
-        else
-          actual_sha="$(shasum -a 256 "$chook" | cut -d' ' -f1)"
-        fi
+        # One hash over the hook, its helper and its library (work folder 077).
+        actual_sha="$(cat "$chook" "$proj/.claude/hooks/_lib/command_gate.py" "$proj/.claude/hooks/_lib/connector_tools.sh" 2>/dev/null \
+          | if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi \
+          | cut -d' ' -f1)"
         if [ "$actual_sha" != "$expected_sha" ]; then
-          echo "WARNING: safety hook sha256 mismatch — pre-tool-use.sh may have been locally modified."
+          echo "WARNING: safety hook sha256 mismatch. pre-tool-use.sh, _lib/command_gate.py or _lib/connector_tools.sh may have been locally modified."
           echo "  Expected: $expected_sha"
           echo "  Actual:   $actual_sha"
           echo "  Run the team repository's copy to restore byte parity: bash \"$master/scripts/sync-from-template.sh\" \"$master\" \"$proj\""
@@ -163,6 +162,16 @@ if [ -f "$tv_file" ]; then
     fi # end self-guard (ADR-sync-self): sha256 and pending tasks skipped at master
   fi
 
+fi
+
+# ── Kept workflows not yet reviewed (Decision 025) ──────────────────────────
+# Prints a count only. Nothing read from the record is ever printed.
+review_file="$proj/.claude/workflow-review.md"
+if [ -f "$review_file" ]; then
+  unreviewed=$(grep -cE '^- [A-Za-z0-9._-]+: not reviewed\.' "$review_file" 2>/dev/null || true)
+  if [ "${unreviewed:-0}" -gt 0 ] 2>/dev/null; then
+    echo "Workflow review: ${unreviewed} kept workflow file(s) not yet reviewed, listed in .claude/workflow-review.md."
+  fi
 fi
 
 # ── Backport candidates from external projects (ADR-033-1 to ADR-033-6) ─────

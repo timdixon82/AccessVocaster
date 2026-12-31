@@ -21,6 +21,12 @@
 # a public static project. For a private PHP or WordPress project, remove
 # this workflow and rely on the Semgrep job in security.yml instead.
 #
+# A project whose .github/ci-archetype declares native-app is analysed as Rust.
+# If it also has macos/build.sh, the analyze-swift job analyses the Swift Mac
+# app on a macOS runner, using that script as a manual build. The macOS runner
+# starts only for such a project. A native-app project with Swift files but no
+# macos/build.sh gets a warning, because its Swift code is not analysed.
+#
 # Language selection is archetype-aware: a project whose .github/ci-archetype
 # declares python-tool has no JavaScript at all, so CodeQL's "Initialise"
 # step analyses Python instead. Every other archetype keeps the existing
@@ -40,18 +46,26 @@ on:
 permissions:
   actions: read
   contents: read
-  security-events: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Rust analysis runs the project's build.rs files, so this job's token is
+  # read-only. It saves the results as a file; upload sends them to code scanning.
   analyze:
     if: ${{ github.event.repository.private == false }}
     runs-on: ubuntu-24.04
+    outputs:
+      swift: ${{ steps.archetype.outputs.swift }}
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check the CI archetype
         id: archetype
         run: |
@@ -60,14 +74,167 @@ jobs:
           else
             value=""
           fi
+          swift=false
+          if [ "$value" = "native-app" ]; then
+            if [ -f macos/build.sh ]; then
+              swift=true
+            elif [ -n "$(git ls-files -- '*.swift')" ]; then
+              echo "::warning::Swift files are tracked but macos/build.sh is missing. CodeQL does not analyse the Swift code."
+            fi
+          fi
+          echo "swift=$swift" >> "$GITHUB_OUTPUT"
           if [ "$value" = "python-tool" ]; then
             echo "codeql_language=python" >> "$GITHUB_OUTPUT"
+          elif [ "$value" = "native-app" ]; then
+            echo "codeql_language=rust" >> "$GITHUB_OUTPUT"
           else
             echo "codeql_language=javascript" >> "$GITHUB_OUTPUT"
           fi
       - name: Initialise CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
         with:
           languages: ${{ steps.archetype.outputs.codeql_language }}
       - name: Analyse
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          category: .github/workflows/codeql.yml:analyze
+          output: ${{ runner.temp }}/sarif
+          upload: never
+          upload-database: false
+      - name: Save the results for the upload job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: codeql-sarif
+          path: ${{ runner.temp }}/sarif
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  # Runs no project code. Both jobs name the category the single job used before
+  # the split. Without it the results are filed under "upload" and older alerts
+  # stay open. Do not change it.
+  upload:
+    needs: analyze
+    if: ${{ !cancelled() && needs.analyze.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: codeql-sarif
+          path: ${{ runner.temp }}/sarif
+      # The analysis job ran project code, so its results are untrusted data.
+      - name: Check the Rust, JavaScript or Python results file
+        env:
+          SARIF_DIR: ${{ runner.temp }}/sarif
+          CATEGORY: .github/workflows/codeql.yml:analyze
+        run: |
+          fail() { echo "::error::$1 Nothing was uploaded."; exit 1; }
+          [ "$(find "$SARIF_DIR" -mindepth 1 | wc -l)" -eq 1 ] || fail "Expected exactly one results file."
+          file="$(find "$SARIF_DIR" -mindepth 1 -type f -name '*.sarif')"
+          [ -n "$file" ] || fail "The results are not a plain .sarif file."
+          jq -es --arg category "$CATEGORY" '
+            length == 1 and (.[0]
+              | .version == "2.1.0"
+              and (.runs | length) == 1
+              and .runs[0].tool.driver.name == "CodeQL"
+              and (.runs[0].automationDetails.id | . == $category or . == $category + "/"))
+          ' "$file" > /dev/null || fail "The file is not a single CodeQL run for $CATEGORY."
+      - name: Upload to code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/sarif
+          category: .github/workflows/codeql.yml:analyze
+
+  # The build runs the project's own script, so this job's token is read-only.
+  # It saves the results as a file; upload-swift sends them to code scanning.
+  analyze-swift:
+    needs: analyze
+    if: ${{ !cancelled() && needs.analyze.outputs.swift == 'true' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        if: hashFiles('rust-toolchain.toml') != ''
+        run: rustup toolchain install
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          languages: swift
+          build-mode: manual
+      - name: Build the Mac app
+        # macOS strips the CodeQL tracer (DYLD_INSERT_LIBRARIES) from protected
+        # system programs: /bin/sh and the /usr/bin/swiftc shim. So the script
+        # runs under a copy of bash and is given the real swiftc and its SDK in
+        # SWIFTC and SDKROOT, which macos/build.sh must honour. The bridging
+        # header is not precompiled: CodeQL cannot load a precompiled one.
+        run: |
+          cp /bin/bash "$RUNNER_TEMP/bash-copy"
+          SDKROOT="$(xcrun --show-sdk-path)" SWIFTFLAGS=-disable-bridging-pch SWIFTC="$(xcrun --find swiftc)" "$RUNNER_TEMP/bash-copy" macos/build.sh
+      - name: Analyse
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          category: /language:swift
+          output: ${{ runner.temp }}/swift-sarif
+          upload: never
+          upload-database: false
+      - name: Save the results for the upload job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: codeql-swift-sarif
+          path: ${{ runner.temp }}/swift-sarif
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  # Runs no project code.
+  upload-swift:
+    needs: analyze-swift
+    if: ${{ !cancelled() && needs.analyze-swift.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: codeql-swift-sarif
+          path: ${{ runner.temp }}/swift-sarif
+      # The analysis job ran project code, so its results are untrusted data.
+      - name: Check the Swift results file
+        env:
+          SARIF_DIR: ${{ runner.temp }}/swift-sarif
+          CATEGORY: /language:swift
+        run: |
+          fail() { echo "::error::$1 Nothing was uploaded."; exit 1; }
+          [ "$(find "$SARIF_DIR" -mindepth 1 | wc -l)" -eq 1 ] || fail "Expected exactly one results file."
+          file="$(find "$SARIF_DIR" -mindepth 1 -type f -name '*.sarif')"
+          [ -n "$file" ] || fail "The results are not a plain .sarif file."
+          jq -es --arg category "$CATEGORY" '
+            length == 1 and (.[0]
+              | .version == "2.1.0"
+              and (.runs | length) == 1
+              and .runs[0].tool.driver.name == "CodeQL"
+              and (.runs[0].automationDetails.id | . == $category or . == $category + "/"))
+          ' "$file" > /dev/null || fail "The file is not a single CodeQL run for $CATEGORY."
+      - name: Upload to code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/swift-sarif
+          category: /language:swift
